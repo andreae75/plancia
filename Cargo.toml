@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["nucleo", "macos"]
+members = ["nucleo", "macos", "gtk"]
 
 [workspace.package]
 version = "0.1.0"

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Plancia
+Name[it]=Plancia
+Comment=Settings for the Rustbox apps
+Comment[it]=Le impostazioni dei programmi di Rustbox
+Exec=plancia
+Icon=io.github.andreae75.Plancia
+Terminal=false
+Categories=Settings;GTK;
+StartupWMClass=io.github.andreae75.Plancia

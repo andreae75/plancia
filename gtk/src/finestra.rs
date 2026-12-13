@@ -1,0 +1,485 @@
+//! L'applicazione e la sua finestra. A sinistra l'elenco dei programmi (una lista in
+//! stile barra laterale), a destra la pagina di quello scelto: icona, nome, «Apri» e le
+//! sue impostazioni. Ogni modifica si scrive subito nel file del programma, rileggendolo
+//! prima, così le voci che la Plancia non conosce restano com'erano.
+//!
+//! Se il programma è aperto le impostazioni si vedono ma non si cambiano: alla chiusura
+//! il programma riscrive il file con le sue. Un controllo ogni secondo e mezzo se ne
+//! accorge e riapre la pagina.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::time::Duration;
+
+use gtk::prelude::*;
+use gtk::{gio, glib};
+use plancia_nucleo::{Lingua, PROGRAMMI, Programma, Testo, Tipo, t};
+
+const APP_ID: &str = "io.github.andreae75.Plancia";
+
+/// La finestra e quello che la pagina deve ricordare tra un disegno e l'altro.
+struct Pannello {
+    lingua: Lingua,
+    finestra: gtk::ApplicationWindow,
+    lista: gtk::ListBox,
+    pagina: gtk::Box,
+    scelto: Cell<usize>,
+    /// Se il programma della pagina era aperto quando la si è disegnata.
+    aperto: Cell<bool>,
+    /// I campi dei cookie della pagina, con il numero della loro voce.
+    segreti: RefCell<Vec<(usize, gtk::PasswordEntry)>>,
+}
+
+/// La lingua della Plancia: `PLANCIA_LINGUA` per provarne una al volo, poi quella comune
+/// di Rustbox, poi quella del sistema.
+fn lingua_iniziale() -> Lingua {
+    std::env::var("PLANCIA_LINGUA")
+        .ok()
+        .and_then(|c| Lingua::da_codice(&c))
+        .or_else(rustbox::impostazioni::lingua_comune)
+        .unwrap_or_else(|| Lingua::scegli(&glib::language_names()))
+}
+
+/// Il nome del comando di un programma: `Rustabile` → `rustabile`.
+fn comando(p: &Programma) -> String {
+    p.nome.to_lowercase()
+}
+
+/// Il programma è aperto adesso? Si guarda il nome dei processi.
+fn aperto(p: &Programma) -> bool {
+    if p.comune() {
+        return false;
+    }
+    let nome = comando(p);
+    let Ok(processi) = std::fs::read_dir("/proc") else {
+        return false;
+    };
+    processi
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().bytes().all(|b| b.is_ascii_digit()))
+        .any(|e| {
+            std::fs::read_to_string(e.path().join("comm")).is_ok_and(|c| c.trim() == nome)
+        })
+}
+
+/// È installato? Cioè sta tra i comandi che si possono lanciare.
+fn installato(p: &Programma) -> bool {
+    p.comune()
+        || std::env::var_os("PATH")
+            .is_some_and(|path| std::env::split_paths(&path).any(|d| d.join(comando(p)).is_file()))
+}
+
+/// Il nome dell'icona di un programma nel tema; quella generica se non c'è.
+fn nome_icona(p: &Programma) -> &'static str {
+    let ricerca = gtk::gdk::Display::default().map(|d| gtk::IconTheme::for_display(&d));
+    let cerca = |nome: &'static str| {
+        ricerca.as_ref().is_some_and(|t| t.has_icon(nome)).then_some(nome)
+    };
+    let suo = match p.nome {
+        "Rustbox" => APP_ID,
+        "Rustabile" => "io.github.andreae75.Rustabile",
+        "Ferry" => "org.ferry.Ferry",
+        _ => "",
+    };
+    cerca(suo).unwrap_or(if p.comune() {
+        "preferences-system-symbolic"
+    } else {
+        "application-x-executable"
+    })
+}
+
+fn icona(p: &Programma, lato: i32) -> gtk::Image {
+    let i = gtk::Image::from_icon_name(nome_icona(p));
+    i.set_pixel_size(lato);
+    i
+}
+
+/// Un testo piccolo e grigio che va a capo.
+fn spiegazione(testo: &str) -> gtk::Label {
+    let e = gtk::Label::new(Some(testo));
+    e.set_wrap(true);
+    e.set_xalign(0.0);
+    e.set_max_width_chars(60);
+    e.add_css_class("dim-label");
+    e.add_css_class("caption");
+    e
+}
+
+fn titolo_voce(testo: &str) -> gtk::Label {
+    let e = gtk::Label::new(Some(testo));
+    e.set_xalign(0.0);
+    e.add_css_class("heading");
+    e
+}
+
+/// Il percorso con `~` al posto della cartella di casa.
+fn corto(percorso: &std::path::Path) -> String {
+    let tutto = percorso.display().to_string();
+    match std::env::var("HOME") {
+        Ok(casa) if tutto.starts_with(&casa) => format!("~{}", &tutto[casa.len()..]),
+        _ => tutto,
+    }
+}
+
+impl Pannello {
+    fn tr(&self, testo: Testo) -> &'static str {
+        t(testo, self.lingua)
+    }
+
+    fn programma(&self) -> &'static Programma {
+        &PROGRAMMI[self.scelto.get()]
+    }
+
+    /// Scrive una voce del programma della pagina nel suo file, rileggendolo prima.
+    /// `false` (e un avviso) se non si è potuto salvare.
+    fn scrivi(&self, voce: usize, valore: &str) -> bool {
+        let p = self.programma();
+        let Some(v) = p.voci.get(voce) else { return false };
+        let mut ini = p.ini();
+        if ini.leggi(v.chiave).unwrap_or("") == valore && ini.percorso().exists() {
+            return true;
+        }
+        ini.scrivi(v.chiave, valore);
+        match ini.salva() {
+            Ok(()) => true,
+            Err(e) => {
+                gtk::AlertDialog::builder()
+                    .message(self.tr(Testo::NonSalvato))
+                    .detail(format!("{}\n{e}", ini.percorso().display()))
+                    .build()
+                    .show(Some(&self.finestra));
+                false
+            }
+        }
+    }
+
+    /// I cookie scritti nella pagina finiscono nel file (solo se sono cambiati).
+    fn salva_segreti(&self) {
+        if self.aperto.get() {
+            return;
+        }
+        let campi: Vec<(usize, String)> = self
+            .segreti
+            .borrow()
+            .iter()
+            .map(|(n, c)| (*n, c.text().trim().to_string()))
+            .collect();
+        for (n, valore) in campi {
+            self.scrivi(n, &valore);
+        }
+    }
+
+    /// Lancia il programma della pagina.
+    fn apri(&self) {
+        let p = self.programma();
+        if p.comune() {
+            return;
+        }
+        if let Ok(app) = gio::AppInfo::create_from_commandline(
+            comando(p),
+            None,
+            gio::AppInfoCreateFlags::NONE,
+        ) {
+            let _ = app.launch(&[], None::<&gio::AppLaunchContext>);
+        }
+    }
+
+    /// Mostra il file delle impostazioni nel gestore dei file.
+    fn mostra_file(&self) {
+        let file = self.programma().ini().percorso().to_path_buf();
+        if file.exists() {
+            gtk::FileLauncher::new(Some(&gio::File::for_path(&file))).open_containing_folder(
+                Some(&self.finestra),
+                gio::Cancellable::NONE,
+                |_| {},
+            );
+        } else if let Some(cartella) = file.parent() {
+            gtk::FileLauncher::new(Some(&gio::File::for_path(cartella))).launch(
+                Some(&self.finestra),
+                gio::Cancellable::NONE,
+                |_| {},
+            );
+        }
+    }
+
+    /// Passa alla pagina `n` (per le scorciatoie Ctrl+1…).
+    fn vai(&self, n: usize) {
+        if let Some(riga) = self.lista.row_at_index(n as i32) {
+            self.lista.select_row(Some(&riga));
+        }
+    }
+
+    fn disegna(self: &Rc<Self>) {
+        let p = self.programma();
+        while let Some(figlio) = self.pagina.first_child() {
+            self.pagina.remove(&figlio);
+        }
+        self.segreti.borrow_mut().clear();
+        let aperto_ora = aperto(p);
+        self.aperto.set(aperto_ora);
+        let installato = installato(p);
+
+        // In cima: icona, nome, cosa fa, «Apri».
+        let testa = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        testa.append(&icona(p, 64));
+        let nomi = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        nomi.set_hexpand(true);
+        nomi.set_valign(gtk::Align::Center);
+        let nome = gtk::Label::new(Some(p.nome));
+        nome.set_xalign(0.0);
+        nome.add_css_class("title-2");
+        nomi.append(&nome);
+        nomi.append(&spiegazione(t(p.descrizione, self.lingua)));
+        testa.append(&nomi);
+        if !p.comune() {
+            let apri = gtk::Button::with_label(self.tr(Testo::Apri));
+            apri.set_valign(gtk::Align::Center);
+            apri.set_sensitive(installato);
+            let s = self.clone();
+            apri.connect_clicked(move |_| s.apri());
+            testa.append(&apri);
+        }
+        self.pagina.append(&testa);
+
+        if !installato {
+            self.pagina.append(&spiegazione(self.tr(Testo::NonInstallatoQui)));
+        }
+        if aperto_ora && !p.voci.is_empty() {
+            let avviso = gtk::Label::new(Some(&self.tr(Testo::Aperto).replace("{}", p.nome)));
+            avviso.set_wrap(true);
+            avviso.set_xalign(0.0);
+            avviso.set_max_width_chars(60);
+            avviso.add_css_class("warning");
+            self.pagina.append(&avviso);
+        }
+
+        // Le impostazioni, lette adesso dal file.
+        let ini = p.ini();
+        if p.voci.is_empty() {
+            let l = gtk::Label::new(Some(self.tr(Testo::NessunaImpostazioneQui)));
+            l.set_wrap(true);
+            l.set_xalign(0.0);
+            l.set_max_width_chars(60);
+            self.pagina.append(&l);
+        }
+        for (n, v) in p.voci.iter().enumerate() {
+            let gruppo = gtk::Box::new(gtk::Orientation::Vertical, 4);
+            match v.tipo {
+                Tipo::Spunta => {
+                    let c = gtk::CheckButton::with_label(t(v.titolo, self.lingua));
+                    c.set_active(v.spuntata(&ini));
+                    c.set_sensitive(!aperto_ora);
+                    let s = self.clone();
+                    c.connect_toggled(move |c| {
+                        s.scrivi(n, if c.is_active() { "true" } else { "false" });
+                    });
+                    gruppo.append(&c);
+                }
+                Tipo::Scelta(voci) => {
+                    gruppo.append(&titolo_voce(t(v.titolo, self.lingua)));
+                    let nomi: Vec<&str> = voci.iter().map(|(_, nome)| t(*nome, self.lingua)).collect();
+                    let menu = gtk::DropDown::from_strings(&nomi);
+                    let attuale = v.valore(&ini);
+                    menu.set_selected(voci.iter().position(|(c, _)| *c == attuale).unwrap_or(0) as u32);
+                    menu.set_sensitive(!aperto_ora);
+                    menu.set_halign(gtk::Align::Start);
+                    let s = self.clone();
+                    menu.connect_selected_notify(move |m| {
+                        if let Some((valore, _)) = voci.get(m.selected() as usize) {
+                            s.scrivi(n, valore);
+                        }
+                    });
+                    gruppo.append(&menu);
+                }
+                Tipo::Cartella => {
+                    gruppo.append(&titolo_voce(t(v.titolo, self.lingua)));
+                    let fila = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+                    let cartella = v.valore(&ini);
+                    let etichetta = gtk::Label::new(Some(&cartella));
+                    etichetta.set_xalign(0.0);
+                    etichetta.set_hexpand(true);
+                    etichetta.set_selectable(true);
+                    etichetta.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+                    etichetta.set_tooltip_text(Some(&cartella));
+                    fila.append(&etichetta);
+                    let scegli = gtk::Button::with_label(self.tr(Testo::Scegli));
+                    scegli.set_sensitive(!aperto_ora);
+                    let (s, e) = (self.clone(), etichetta.clone());
+                    scegli.connect_clicked(move |_| {
+                        let dialogo = gtk::FileDialog::builder()
+                            .title(s.tr(Testo::SceltaCartella))
+                            .build();
+                        let (s, e) = (s.clone(), e.clone());
+                        dialogo.select_folder(Some(&s.finestra.clone()), gio::Cancellable::NONE, move |r| {
+                            let Some(cartella) = r.ok().and_then(|f| f.path()) else { return };
+                            let testo = cartella.display().to_string();
+                            if s.scrivi(n, &testo) {
+                                e.set_label(&testo);
+                                e.set_tooltip_text(Some(&testo));
+                            }
+                        });
+                    });
+                    fila.append(&scegli);
+                    gruppo.append(&fila);
+                }
+                Tipo::Segreto => {
+                    gruppo.append(&titolo_voce(t(v.titolo, self.lingua)));
+                    let campo = gtk::PasswordEntry::new();
+                    campo.set_text(ini.leggi(v.chiave).unwrap_or(""));
+                    campo.set_sensitive(!aperto_ora);
+                    campo.set_size_request(380, -1);
+                    campo.set_halign(gtk::Align::Start);
+                    let s = self.clone();
+                    campo.connect_activate(move |_| s.salva_segreti());
+                    // Uscendo dal campo il cookie si salva.
+                    let fuori = gtk::EventControllerFocus::new();
+                    let s = self.clone();
+                    fuori.connect_leave(move |_| s.salva_segreti());
+                    campo.add_controller(fuori);
+                    gruppo.append(&campo);
+                    self.segreti.borrow_mut().push((n, campo));
+                }
+            }
+            if let Some(sp) = v.spiegazione {
+                gruppo.append(&spiegazione(t(sp, self.lingua)));
+            }
+            self.pagina.append(&gruppo);
+        }
+
+        // In fondo: dove sta il file.
+        if ini.percorso().exists() {
+            let fila = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+            fila.set_margin_top(4);
+            let mostra = gtk::Button::from_icon_name("folder-symbolic");
+            mostra.set_label(self.tr(Testo::MostraFile));
+            let s = self.clone();
+            mostra.connect_clicked(move |_| s.mostra_file());
+            fila.append(&mostra);
+            let nota = gtk::Label::new(Some(&corto(ini.percorso())));
+            nota.add_css_class("dim-label");
+            nota.add_css_class("caption");
+            nota.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+            fila.append(&nota);
+            self.pagina.append(&fila);
+        }
+    }
+}
+
+fn costruisci(app: &gtk::Application) {
+    let lingua = lingua_iniziale();
+
+    // La barra laterale.
+    let lista = gtk::ListBox::new();
+    lista.add_css_class("navigation-sidebar");
+    for p in PROGRAMMI {
+        let riga = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        riga.set_margin_top(4);
+        riga.set_margin_bottom(4);
+        riga.append(&icona(p, 28));
+        let nome = gtk::Label::new(Some(p.nome));
+        riga.append(&nome);
+        lista.append(&riga);
+    }
+    let barra = gtk::ScrolledWindow::new();
+    barra.set_child(Some(&lista));
+    barra.set_hscrollbar_policy(gtk::PolicyType::Never);
+    barra.set_size_request(200, -1);
+
+    // La pagina, che scorre se è lunga.
+    let pagina = gtk::Box::new(gtk::Orientation::Vertical, 14);
+    pagina.set_margin_top(20);
+    pagina.set_margin_bottom(20);
+    pagina.set_margin_start(24);
+    pagina.set_margin_end(24);
+    let scorrimento = gtk::ScrolledWindow::new();
+    scorrimento.set_child(Some(&pagina));
+    scorrimento.set_hexpand(true);
+    scorrimento.set_hscrollbar_policy(gtk::PolicyType::Never);
+
+    let tutto = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    tutto.append(&barra);
+    tutto.append(&gtk::Separator::new(gtk::Orientation::Vertical));
+    tutto.append(&scorrimento);
+
+    let finestra = gtk::ApplicationWindow::builder()
+        .application(app)
+        .title("Plancia")
+        .default_width(760)
+        .default_height(520)
+        .child(&tutto)
+        .build();
+
+    // Titolo con sottotitolo nella barra della finestra.
+    let titolo = gtk::Label::new(Some("Plancia"));
+    titolo.add_css_class("title");
+    let sotto = gtk::Label::new(Some(t(Testo::Sottotitolo, lingua)));
+    sotto.add_css_class("subtitle");
+    let titoli = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    titoli.set_valign(gtk::Align::Center);
+    titoli.append(&titolo);
+    titoli.append(&sotto);
+    let intestazione = gtk::HeaderBar::new();
+    intestazione.set_title_widget(Some(&titoli));
+    finestra.set_titlebar(Some(&intestazione));
+
+    let pannello = Rc::new(Pannello {
+        lingua,
+        finestra: finestra.clone(),
+        lista: lista.clone(),
+        pagina,
+        scelto: Cell::new(0),
+        aperto: Cell::new(false),
+        segreti: RefCell::new(Vec::new()),
+    });
+
+    let s = pannello.clone();
+    lista.connect_row_selected(move |_, riga| {
+        let Some(riga) = riga else { return };
+        s.salva_segreti();
+        s.scelto.set(riga.index() as usize);
+        s.disegna();
+    });
+
+    // Scorciatoie: Ctrl+1…Ctrl+6 passano da una pagina all'altra, Ctrl+O apre il programma.
+    let vai = gio::SimpleAction::new("vai", Some(glib::VariantTy::INT32));
+    let s = pannello.clone();
+    vai.connect_activate(move |_, v| {
+        if let Some(n) = v.and_then(|v| v.get::<i32>()) {
+            s.vai(n as usize);
+        }
+    });
+    finestra.add_action(&vai);
+    let apri = gio::SimpleAction::new("apri", None);
+    let s = pannello.clone();
+    apri.connect_activate(move |_, _| s.apri());
+    finestra.add_action(&apri);
+    app.set_accels_for_action("win.apri", &["<Control>o"]);
+    for i in 0..PROGRAMMI.len() {
+        app.set_accels_for_action(&format!("win.vai({i})"), &[&format!("<Control>{}", i + 1)]);
+    }
+
+    // Se il programma della pagina si è aperto o chiuso, la si ridisegna.
+    let s = Rc::downgrade(&pannello);
+    glib::timeout_add_local(Duration::from_millis(1500), move || {
+        let Some(s) = s.upgrade() else { return glib::ControlFlow::Break };
+        if aperto(s.programma()) != s.aperto.get() {
+            s.disegna();
+        }
+        glib::ControlFlow::Continue
+    });
+
+    let s = pannello.clone();
+    finestra.connect_close_request(move |_| {
+        s.salva_segreti();
+        glib::Propagation::Proceed
+    });
+
+    pannello.vai(0);
+    finestra.present();
+}
+
+pub fn avvia() -> glib::ExitCode {
+    let app = gtk::Application::builder().application_id(APP_ID).build();
+    app.connect_activate(costruisci);
+    app.run()
+}

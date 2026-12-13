@@ -83,8 +83,19 @@ impl Programma {
     }
 }
 
+/// Il nome della lingua «automatica» e la spiegazione dei cookie dicono «Mac» sul Mac e
+/// «sistema» / «computer» altrove.
+#[cfg(target_os = "macos")]
+const SISTEMA: Testo = Testo::LinguaDelSistema;
+#[cfg(not(target_os = "macos"))]
+const SISTEMA: Testo = Testo::LinguaDelSistemaQui;
+#[cfg(target_os = "macos")]
+const SPIEGA_COOKIE: Testo = Testo::CookieSpiegazione;
+#[cfg(not(target_os = "macos"))]
+const SPIEGA_COOKIE: Testo = Testo::CookieSpiegazioneQui;
+
 const LINGUE: &[(&str, Testo)] = &[
-    ("auto", Testo::LinguaDelSistema),
+    ("auto", SISTEMA),
     ("it", Testo::Italiano),
     ("en", Testo::Inglese),
     ("de", Testo::Tedesco),
@@ -146,7 +157,7 @@ pub const PROGRAMMI: &[Programma] = &[
                 chiave: "cookie_ehentai",
                 tipo: Tipo::Segreto,
                 titolo: Testo::Cookie,
-                spiegazione: Some(Testo::CookieSpiegazione),
+                spiegazione: Some(SPIEGA_COOKIE),
                 predefinito: "",
             },
         ],
