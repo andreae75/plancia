@@ -77,7 +77,10 @@ fn nome_icona(p: &Programma) -> &'static str {
     };
     let suo = match p.nome {
         "Rustbox" => APP_ID,
+        "Pescatore" => "io.github.andreae75.Pescatore",
+        "Retino" => "io.github.andreae75.Retino",
         "Rustabile" => "io.github.andreae75.Rustabile",
+        "Portolano" => "io.github.andreae75.Portolano",
         "Ferry" => "org.ferry.Ferry",
         _ => "",
     };
