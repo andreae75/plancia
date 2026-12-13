@@ -72,6 +72,11 @@ pub struct Programma {
 }
 
 impl Programma {
+    /// La pagina comune (Rustbox), che non è un'app da aprire.
+    pub fn comune(&self) -> bool {
+        self.id.is_empty()
+    }
+
     /// Il suo file delle impostazioni, letto adesso.
     pub fn ini(&self) -> Ini {
         Ini::di(self.cartella, self.gruppo)
@@ -88,8 +93,23 @@ const LINGUE: &[(&str, Testo)] = &[
     ("pt", Testo::Portoghese),
 ];
 
-/// I programmi della raccolta, nell'ordine della barra laterale.
+/// Le pagine della barra laterale: prima quella comune, poi i programmi della raccolta.
 pub const PROGRAMMI: &[Programma] = &[
+    // Le impostazioni che valgono per tutti; i programmi le leggono con `rustbox`.
+    Programma {
+        nome: "Rustbox",
+        id: "",
+        cartella: "rustbox",
+        gruppo: "Rustbox",
+        descrizione: Testo::DescrizioneRustbox,
+        voci: &[Voce {
+            chiave: "lingua",
+            tipo: Tipo::Scelta(LINGUE),
+            titolo: Testo::Lingua,
+            spiegazione: Some(Testo::LinguaComuneSpiegazione),
+            predefinito: "auto",
+        }],
+    },
     Programma {
         nome: "Pescatore",
         id: "io.github.andreae75.pescatore",
@@ -174,13 +194,6 @@ pub const PROGRAMMI: &[Programma] = &[
                 spiegazione: None,
                 predefinito: "false",
             },
-            Voce {
-                chiave: "lingua",
-                tipo: Tipo::Scelta(LINGUE),
-                titolo: Testo::Lingua,
-                spiegazione: Some(Testo::LinguaSpiegazione),
-                predefinito: "auto",
-            },
         ],
     },
     Programma {
@@ -219,11 +232,19 @@ mod prove {
     #[test]
     fn senza_file_valgono_i_predefiniti() {
         let ini = Ini::da_file("/non/esiste/impostazioni.ini", "Pescatore");
-        let p = &PROGRAMMI[0];
+        let p = &PROGRAMMI[1];
         assert!(p.voci[0].valore(&ini).ends_with("Pictures/Pescatore"));
         assert_eq!(p.voci[1].valore(&ini), "auto");
         assert!(!p.voci[2].spuntata(&ini));
-        assert!(PROGRAMMI[2].voci[0].spuntata(&Ini::da_file("/non/esiste", "Rustabile")));
+        assert!(PROGRAMMI[3].voci[0].spuntata(&Ini::da_file("/non/esiste", "Rustabile")));
+    }
+
+    #[test]
+    fn la_lingua_sta_solo_nella_pagina_comune() {
+        assert!(PROGRAMMI[0].comune() && PROGRAMMI.iter().skip(1).all(|p| !p.comune()));
+        let lingue: Vec<_> =
+            PROGRAMMI.iter().filter(|p| p.voci.iter().any(|v| v.chiave == "lingua")).map(|p| p.nome).collect();
+        assert_eq!(lingue, ["Rustbox"]);
     }
 
     #[test]

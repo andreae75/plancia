@@ -87,6 +87,22 @@ testi! {
         "Não foi possível guardar as definições",
     ],
 
+    DescrizioneRustbox => [
+        "Le impostazioni comuni a tutti i programmi.",
+        "Settings shared by all the apps.",
+        "Einstellungen für alle Programme.",
+        "Ajustes comunes a todos los programas.",
+        "Réglages communs à tous les programmes.",
+        "Definições comuns a todos os programas.",
+    ],
+    LinguaComuneSpiegazione => [
+        "Vale per tutti i programmi, dalla prossima volta che si aprono. Pescatore e Retino per ora sono in italiano: seguono la lingua solo nei menu.",
+        "Applies to all the apps the next time they open. Pescatore and Retino are in Italian for now: only their menus follow it.",
+        "Gilt für alle Programme ab dem nächsten Start. Pescatore und Retino sind vorerst italienisch: Nur die Menüs folgen ihr.",
+        "Vale para todos los programas desde la próxima vez que se abran. Pescatore y Retino de momento están en italiano: solo los menús la siguen.",
+        "S'applique à tous les programmes à leur prochaine ouverture. Pescatore et Retino sont pour l'instant en italien : seuls leurs menus la suivent.",
+        "Vale para todos os programas a partir da próxima abertura. O Pescatore e o Retino por agora estão em italiano: só os menus a seguem.",
+    ],
     DescrizionePescatore => [
         "Scarica gallerie di immagini.",
         "Downloads image galleries.",
@@ -231,14 +247,6 @@ testi! {
     Casuale => ["Ordine casuale", "Shuffle", "Zufällige Reihenfolge", "Orden aleatorio", "Lecture aléatoire", "Ordem aleatória"],
     Ripeti => ["Ripeti la playlist", "Repeat the playlist", "Liste wiederholen", "Repetir la lista", "Répéter la liste", "Repetir a lista"],
     Lingua => ["Lingua", "Language", "Sprache", "Idioma", "Langue", "Língua"],
-    LinguaSpiegazione => [
-        "Vale dalla prossima apertura.",
-        "Takes effect the next time it opens.",
-        "Gilt ab dem nächsten Start.",
-        "Se aplica la próxima vez que se abra.",
-        "Prend effet à la prochaine ouverture.",
-        "Vale a partir da próxima abertura.",
-    ],
     LinguaDelSistema => ["Quella del Mac", "The Mac's", "Die des Mac", "La del Mac", "Celle du Mac", "A do Mac"],
     Italiano => ["Italiano", "Italiano", "Italiano", "Italiano", "Italiano", "Italiano"],
     Inglese => ["English", "English", "English", "English", "English", "English"],

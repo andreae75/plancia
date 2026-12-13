@@ -179,7 +179,7 @@ define_class!(
             }
         }
 
-        /// ⌘1…⌘5 dal menu Vista.
+        /// ⌘1…⌘6 dal menu Vista.
         #[unsafe(method(vai:))]
         fn vai(&self, mittente: Option<&AnyObject>) {
             let n = rb::etichetta_di(mittente);
@@ -248,6 +248,14 @@ fn salva_segreti() {
 
 /// L'icona di un programma: quella della sua app, se è installata.
 fn icona_di(p: &Programma) -> Retained<NSImage> {
+    if p.comune() {
+        // La pagina comune ha l'icona della Plancia: quella della sua app (…/Plancia.app/Contents/MacOS/Plancia).
+        let app = std::env::current_exe().ok().and_then(|e| e.ancestors().nth(3).map(|a| a.to_path_buf()));
+        if let Some(app) = app.filter(|a| a.extension().is_some_and(|e| e == "app")) {
+            return NSWorkspace::sharedWorkspace().iconForFile(&ns(&app.display().to_string()));
+        }
+        return rb::simbolo("gearshape.2", p.nome).unwrap_or_default();
+    }
     match rb::app_di_rustbox(p.nome) {
         Some(app) => NSWorkspace::sharedWorkspace().iconForFile(&ns(&app.display().to_string())),
         None => rb::simbolo("app.dashed", p.nome).unwrap_or_default(),
@@ -295,7 +303,7 @@ fn disegna_pagina(s: &mut Stato, d: &Delegato, mtm: MainThreadMarker) {
     s.segreti.clear();
     s.cartelle.clear();
     s.aperto = rb::app_aperta(p.id);
-    let installato = rb::app_di_rustbox(p.nome).is_some();
+    let installato = p.comune() || rb::app_di_rustbox(p.nome).is_some();
 
     // In cima: icona, nome, cosa fa, «Apri».
     let testa = rb::pila(mtm, false, 12.0);
@@ -308,9 +316,11 @@ fn disegna_pagina(s: &mut Stato, d: &Delegato, mtm: MainThreadMarker) {
     nomi.addArrangedSubview(&spiegazione(mtm, t(p.descrizione, l)));
     testa.addArrangedSubview(&nomi);
     testa.addArrangedSubview(&rb::molla(mtm));
-    let apri = rb::pulsante(mtm, t(Testo::Apri, l), Some("arrow.up.forward.app"), destinatario, sel!(apriProgramma:));
-    apri.setEnabled(installato);
-    testa.addArrangedSubview(&apri);
+    if !p.comune() {
+        let apri = rb::pulsante(mtm, t(Testo::Apri, l), Some("arrow.up.forward.app"), destinatario, sel!(apriProgramma:));
+        apri.setEnabled(installato);
+        testa.addArrangedSubview(&apri);
+    }
     pagina.addArrangedSubview(&testa);
     // Larga quanto la pagina meno i margini (24 + 24): «Apri» sta a destra.
     testa

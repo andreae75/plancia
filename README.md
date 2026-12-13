@@ -15,10 +15,12 @@ quello scelto e il pulsante **Apri**, che lo avvia.
 - Se un programma è aperto, le sue impostazioni si vedono ma non si cambiano: alla chiusura
   il programma riscrive il file con le sue. La Plancia se ne accorge da sola e sblocca la
   pagina quando il programma si chiude.
-- ⌘1…⌘5 passano da un programma all'altro, ⌘O apre quello scelto.
+- In cima c'è la pagina **Rustbox**, con le impostazioni comuni a tutti: per ora la lingua.
+  Si sceglie lì una volta sola, e ogni programma la usa al posto di quella del Mac.
+- ⌘1…⌘6 passano da una pagina all'altra, ⌘O apre il programma scelto.
 - **Mostra il file** apre il file delle impostazioni nel Finder.
 - Interfaccia in italiano, inglese, tedesco, spagnolo, francese e portoghese: segue la
-  lingua del Mac. Per provarne una al volo: `PLANCIA_LINGUA=de`.
+  lingua comune di Rustbox (o quella del Mac). Per provarne una al volo: `PLANCIA_LINGUA=de`.
 
 ## Com'è fatta
 
