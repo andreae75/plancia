@@ -135,6 +135,14 @@ testi! {
         "Copie et déplace fichiers et dossiers.",
         "Copia e move ficheiros e pastas.",
     ],
+    DescrizioneCannocchiale => [
+        "Mostra i documenti PDF.",
+        "Shows PDF documents.",
+        "Zeigt PDF-Dokumente.",
+        "Muestra documentos PDF.",
+        "Affiche les documents PDF.",
+        "Mostra documentos PDF.",
+    ],
     DescrizionePortolano => [
         "Mostra i documenti Markdown impaginati come un libro.",
         "Shows Markdown documents laid out like a book.",

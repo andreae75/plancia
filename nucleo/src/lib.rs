@@ -269,6 +269,14 @@ pub const PROGRAMMI: &[Programma] = &[
             &[FORMATO_PAGINA]
         },
     },
+    Programma {
+        nome: "Cannocchiale",
+        id: "io.github.andreae75.cannocchiale",
+        cartella: "cannocchiale",
+        gruppo: "Cannocchiale",
+        descrizione: Testo::DescrizioneCannocchiale,
+        voci: if cfg!(windows) { &[UNA_COPIA] } else { &[] },
+    },
 ];
 
 #[cfg(test)]

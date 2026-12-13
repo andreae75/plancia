@@ -22,12 +22,12 @@ pub fn tw(testo: Testo) -> &'static str {
             "Aplicações predefinidas",
         ],
         Testo::ProgrammiPredefinitiSpiegazione => [
-            "Quale programma apre CBR, CBZ, Markdown e musica: si sceglie da Windows.",
-            "Which app opens CBR, CBZ, Markdown and music: chosen in Windows.",
-            "Welches Programm CBR, CBZ, Markdown und Musik öffnet: wird in Windows gewählt.",
-            "Qué programa abre CBR, CBZ, Markdown y música: se elige en Windows.",
-            "Quelle application ouvre CBR, CBZ, Markdown et musique : à choisir dans Windows.",
-            "Que aplicação abre CBR, CBZ, Markdown e música: escolhe-se no Windows.",
+            "Quale programma apre CBR, CBZ, PDF, Markdown e musica: si sceglie da Windows.",
+            "Which app opens CBR, CBZ, PDF, Markdown and music: chosen in Windows.",
+            "Welches Programm CBR, CBZ, PDF, Markdown und Musik öffnet: wird in Windows gewählt.",
+            "Qué programa abre CBR, CBZ, PDF, Markdown y música: se elige en Windows.",
+            "Quelle application ouvre CBR, CBZ, PDF, Markdown et musique : à choisir dans Windows.",
+            "Que aplicação abre CBR, CBZ, PDF, Markdown e música: escolhe-se no Windows.",
         ],
         Testo::CartellaProgrammi => [
             "Cartella dei programmi",
