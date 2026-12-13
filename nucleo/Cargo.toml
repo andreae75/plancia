@@ -1,0 +1,9 @@
+[package]
+name = "plancia-nucleo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Il pannello di controllo di Rustbox: quali programmi, quali impostazioni, i testi"
+
+[dependencies]
+rustbox = { git = "https://github.com/andreae75/rustbox" }

@@ -1,0 +1,17 @@
+[package]
+name = "plancia-macos"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Il pannello di controllo di Rustbox"
+
+[[bin]]
+name = "Plancia"
+path = "src/main.rs"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+plancia-nucleo = { path = "../nucleo" }
+rustbox = { git = "https://github.com/andreae75/rustbox" }
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
