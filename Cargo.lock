@@ -208,6 +208,7 @@ dependencies = [
 [[package]]
 name = "rustbox"
 version = "0.1.0"
+source = "git+https://github.com/andreae75/rustbox#03cd770fefdae2dedf93649624f89b95146afe9b"
 dependencies = [
  "dispatch2",
  "objc2",
