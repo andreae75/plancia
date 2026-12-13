@@ -16,7 +16,7 @@ use objc2::{MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSAlert, NSApplication, NSApplicationDelegate, NSBackingStoreType, NSButton, NSColor,
     NSControlStateValueOff, NSControlStateValueOn, NSControlTextEditingDelegate, NSFont, NSImage,
-    NSImageView, NSLayoutAttribute, NSPopUpButton, NSScrollView, NSSecureTextField, NSStackView,
+    NSImageScaling, NSImageView, NSLayoutAttribute, NSPopUpButton, NSScrollView, NSSecureTextField, NSStackView,
     NSTableCellView, NSTableColumn, NSTableView, NSTableViewDataSource, NSTableViewDelegate,
     NSTableViewStyle, NSTextField, NSView, NSWindow, NSWindowDelegate, NSWindowStyleMask,
     NSWorkspace,
@@ -254,10 +254,20 @@ fn icona_di(p: &Programma) -> Retained<NSImage> {
     }
 }
 
+/// L'icona di un programma grande `lato` punti: l'immagine si allarga a tutto lo spazio
+/// (da sola AppKit la lascerebbe a 32 punti).
+fn vista_icona(mtm: MainThreadMarker, p: &Programma, lato: f64) -> Retained<NSImageView> {
+    let immagine = icona_di(p);
+    immagine.setSize(NSSize::new(lato, lato));
+    let v = NSImageView::imageViewWithImage(&immagine, mtm);
+    v.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
+    rb::misura(&v, Some(lato), Some(lato));
+    v
+}
+
 fn riga_della_barra(mtm: MainThreadMarker, p: &Programma) -> Retained<NSTableCellView> {
     let cella = NSTableCellView::new(mtm);
-    let immagine = NSImageView::imageViewWithImage(&icona_di(p), mtm);
-    rb::misura(&immagine, Some(22.0), Some(22.0));
+    let immagine = vista_icona(mtm, p, 28.0);
     let nome = rb::etichetta(mtm, p.nome);
     unsafe { cella.setImageView(Some(&immagine)) };
     unsafe { cella.setTextField(Some(&nome)) };
@@ -289,13 +299,13 @@ fn disegna_pagina(s: &mut Stato, d: &Delegato, mtm: MainThreadMarker) {
 
     // In cima: icona, nome, cosa fa, «Apri».
     let testa = rb::pila(mtm, false, 12.0);
-    let icona = NSImageView::imageViewWithImage(&icona_di(p), mtm);
-    rb::misura(&icona, Some(56.0), Some(56.0));
+    let icona = vista_icona(mtm, p, 64.0);
     testa.addArrangedSubview(&icona);
     let nomi = rb::pila(mtm, true, 2.0);
     nomi.setAlignment(NSLayoutAttribute::Leading);
     nomi.addArrangedSubview(&rb::grassetto(mtm, p.nome, 20.0));
-    nomi.addArrangedSubview(&rb::nota(mtm, t(p.descrizione, l)));
+    // Va a capo invece di accorciarsi con «…».
+    nomi.addArrangedSubview(&spiegazione(mtm, t(p.descrizione, l)));
     testa.addArrangedSubview(&nomi);
     testa.addArrangedSubview(&rb::molla(mtm));
     let apri = rb::pulsante(mtm, t(Testo::Apri, l), Some("arrow.up.forward.app"), destinatario, sel!(apriProgramma:));
@@ -439,7 +449,7 @@ fn crea_finestra(d: &Delegato) {
     tabella.addTableColumn(&colonna);
     tabella.setHeaderView(None);
     tabella.setStyle(NSTableViewStyle::SourceList);
-    tabella.setRowHeight(30.0);
+    tabella.setRowHeight(38.0);
     unsafe {
         tabella.setDataSource(Some(ProtocolObject::from_ref(d)));
         tabella.setDelegate(Some(ProtocolObject::from_ref(d)));
