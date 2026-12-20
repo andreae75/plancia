@@ -224,6 +224,25 @@ pub const PROGRAMMI: &[Programma] = &[
         voci: &[],
     },
     Programma {
+        nome: "Rusttop",
+        id: "io.github.andreae75.rusttop",
+        cartella: "rusttop",
+        gruppo: "Rusttop",
+        descrizione: Testo::DescrizioneRusttop,
+        voci: &[Voce {
+            chiave: "velocita",
+            tipo: Tipo::Scelta(&[
+                ("500", Testo::VelocitaAlta),
+                ("1000", Testo::VelocitaNormale),
+                ("4000", Testo::VelocitaBassa),
+                ("0", Testo::VelocitaPausa),
+            ]),
+            titolo: Testo::VelocitaAggiornamento,
+            spiegazione: None,
+            predefinito: "1000",
+        }],
+    },
+    Programma {
         nome: "Stiva",
         id: "io.github.andreae75.stiva",
         cartella: "stiva",
