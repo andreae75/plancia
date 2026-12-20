@@ -69,6 +69,47 @@ fn installato(p: &Programma) -> bool {
             .is_some_and(|path| std::env::split_paths(&path).any(|d| d.join(comando(p)).is_file()))
 }
 
+/// Chi si installa senza `cargo install` ma sa dire la sua versione con `--version`.
+const SANNO_LA_VERSIONE: &[&str] = &["ferry"];
+
+/// La versione installata. Si legge dal registro di `cargo install` (in `~/.local` e in
+/// `~/.cargo`); i programmi non si avviano, tranne quelli che sanno rispondere a `--version`.
+fn versione(p: &Programma) -> Option<String> {
+    if p.comune() {
+        return None;
+    }
+    let cmd = comando(p);
+    let casa = std::path::PathBuf::from(std::env::var_os("HOME")?);
+    for registro in [casa.join(".local/.crates.toml"), casa.join(".cargo/.crates.toml")] {
+        let Ok(testo) = std::fs::read_to_string(registro) else {
+            continue;
+        };
+        // "rusttop 0.3.2 (path+file:///…)" = ["rusttop"]
+        for riga in testo.lines() {
+            let Some((pacchetto, comandi)) = riga.split_once(" = ") else {
+                continue;
+            };
+            if comandi.contains(&format!("\"{cmd}\"")) {
+                return pacchetto.trim_matches('"').split(' ').nth(1).map(str::to_string);
+            }
+        }
+    }
+    if SANNO_LA_VERSIONE.contains(&cmd.as_str()) && installato(p) {
+        let uscita = std::process::Command::new(&cmd).arg("--version").output().ok()?;
+        // "ferry 0.2.0"
+        return String::from_utf8_lossy(&uscita.stdout).split_whitespace().nth(1).map(str::to_string);
+    }
+    None
+}
+
+/// Un testo piccolo e grigio su una riga: la versione.
+fn piccola(testo: &str) -> gtk::Label {
+    let e = gtk::Label::new(Some(testo));
+    e.add_css_class("dim-label");
+    e.add_css_class("caption");
+    e
+}
+
 /// Il nome dell'icona di un programma nel tema; quella generica se non c'è.
 fn nome_icona(p: &Programma) -> &'static str {
     let ricerca = gtk::gdk::Display::default().map(|d| gtk::IconTheme::for_display(&d));
@@ -233,7 +274,16 @@ impl Pannello {
         let nome = gtk::Label::new(Some(p.nome));
         nome.set_xalign(0.0);
         nome.add_css_class("title-2");
-        nomi.append(&nome);
+        let titolo = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        titolo.set_baseline_position(gtk::BaselinePosition::Center);
+        titolo.append(&nome);
+        if let Some(v) = versione(p) {
+            let v = piccola(&v);
+            v.set_valign(gtk::Align::Baseline);
+            nome.set_valign(gtk::Align::Baseline);
+            titolo.append(&v);
+        }
+        nomi.append(&titolo);
         nomi.append(&spiegazione(t(p.descrizione, self.lingua)));
         testa.append(&nomi);
         if !p.comune() {
@@ -383,6 +433,9 @@ fn costruisci(app: &gtk::Application) {
         riga.append(&icona(p, 28));
         let nome = gtk::Label::new(Some(p.nome));
         riga.append(&nome);
+        if let Some(v) = versione(p) {
+            riga.append(&piccola(&v));
+        }
         lista.append(&riga);
     }
     let barra = gtk::ScrolledWindow::new();
