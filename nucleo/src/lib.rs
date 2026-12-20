@@ -223,6 +223,14 @@ pub const PROGRAMMI: &[Programma] = &[
         descrizione: Testo::DescrizionePortolano,
         voci: &[],
     },
+    Programma {
+        nome: "Stiva",
+        id: "io.github.andreae75.stiva",
+        cartella: "stiva",
+        gruppo: "Stiva",
+        descrizione: Testo::DescrizioneStiva,
+        voci: &[],
+    },
 ];
 
 #[cfg(test)]

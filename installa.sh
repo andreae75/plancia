@@ -10,6 +10,10 @@ DATI="${XDG_DATA_HOME:-$HOME/.local/share}"
 cargo install --path gtk --root "$HOME/.local"
 install -Dm644 "data/$ID.desktop" "$DATI/applications/$ID.desktop"
 install -Dm644 data/plancia.svg "$DATI/icons/hicolor/scalable/apps/$ID.svg"
+# Le icone dei programmi che su Linux non hanno ancora un'installazione propria.
+for icona in data/icone/*.svg; do
+    install -Dm644 "$icona" "$DATI/icons/hicolor/scalable/apps/$(basename "$icona")"
+done
 update-desktop-database "$DATI/applications" 2>/dev/null || true
 gtk-update-icon-cache -f -t "$DATI/icons/hicolor" 2>/dev/null || true
 echo "Plancia installata in $HOME/.local/bin/plancia"

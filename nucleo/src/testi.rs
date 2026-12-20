@@ -159,6 +159,14 @@ testi! {
         "Affiche les documents Markdown mis en page comme un livre.",
         "Mostra documentos Markdown paginados como um livro.",
     ],
+    DescrizioneStiva => [
+        "Riquadri sul desktop per tenere in ordine file, dischi e programmi.",
+        "Boxes on the desktop to keep files, drives and apps in order.",
+        "Kacheln auf dem Desktop für Dateien, Laufwerke und Programme.",
+        "Cuadros en el escritorio para ordenar archivos, discos y programas.",
+        "Cadres sur le bureau pour ranger fichiers, disques et programmes.",
+        "Caixas no ambiente de trabalho para organizar ficheiros, discos e programas.",
+    ],
 
     CartellaSalvataggio => [
         "Cartella di salvataggio",
