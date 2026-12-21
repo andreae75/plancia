@@ -27,7 +27,8 @@ pub enum Tipo {
     /// Uno dei riquadri di Stiva (il numero), o nessuno (vuoto). Solo Linux.
     Riquadro,
     /// Per ogni riquadro di Stiva colore, trasparenza, icone, cartella e regole, nelle voci
-    /// `colore_<n>`, `trasparenza_<n>`, `icone_<n>`, `cartella_<n>`, `regole_<n>`. Solo Linux.
+    /// `colore_<n>`, `trasparenza_<n>`, `icone_<n>`, `cartella_<n>`, `regole_<n>`, `ricerca_<n>`.
+    /// Solo Linux.
     Riquadri,
 }
 
@@ -57,6 +58,15 @@ pub const ICONE: &[(&str, Testo)] = &[
     ("piccole", Testo::IconePiccole),
     ("normali", Testo::IconeNormali),
     ("grandi", Testo::IconeGrandi),
+];
+
+/// Ricerche pronte per il riquadro intelligente di Stiva: il testo e il suo nome.
+pub const RICERCHE: &[(&str, Testo)] = &[
+    ("dove=scaricati; giorni=7", Testo::RicercaScaricati),
+    ("dove=casa; giorni=1", Testo::RicercaOggi),
+    ("dove=casa; oltre=1G", Testo::RicercaGrandi),
+    ("dove=casa; giorni=30; regole=image/*", Testo::RicercaImmagini),
+    ("dove=casa; giorni=30; regole=pdf, doc, docx, odt, xls, xlsx, ods, ppt, pptx, odp", Testo::RicercaDocumenti),
 ];
 
 /// I riquadri di Stiva che ci sono adesso: numero e nome, in ordine di numero.

@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
-use plancia_nucleo::{COLORI, ICONE, Ini, Lingua, PROGRAMMI, Programma, TRASPARENZE, Testo, Tipo, riquadri_di_stiva, t};
+use plancia_nucleo::{COLORI, ICONE, Ini, Lingua, PROGRAMMI, Programma, RICERCHE, TRASPARENZE, Testo, Tipo, riquadri_di_stiva, t};
 
 const APP_ID: &str = "io.github.andreae75.Plancia";
 
@@ -312,6 +312,46 @@ impl Pannello {
         campo.add_controller(fuori);
         tabella.attach(&campo, 1, r, 1, 1);
 
+        // La ricerca del riquadro intelligente: si scrive, o si parte da un modello.
+        let r = etichetta(Testo::Ricerca);
+        let chiave = format!("ricerca_{numero}");
+        let fila = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let campo = gtk::Entry::new();
+        campo.set_text(ini.leggi(&chiave).unwrap_or(""));
+        campo.set_placeholder_text(Some("dove=scaricati; giorni=7"));
+        campo.set_sensitive(!bloccato);
+        campo.set_width_chars(30);
+        let salva = {
+            let s = self.clone();
+            move |c: &gtk::Entry| {
+                s.scrivi_chiave(&chiave, c.text().trim());
+            }
+        };
+        campo.connect_activate(salva.clone());
+        let fuori = gtk::EventControllerFocus::new();
+        {
+            let (campo, salva) = (campo.clone(), salva.clone());
+            fuori.connect_leave(move |_| salva(&campo));
+        }
+        campo.add_controller(fuori);
+        let mut nomi = vec![self.tr(Testo::RicercaModello)];
+        nomi.extend(RICERCHE.iter().map(|(_, n)| t(*n, self.lingua)));
+        let modelli = gtk::DropDown::from_strings(&nomi);
+        modelli.set_sensitive(!bloccato);
+        {
+            let campo = campo.clone();
+            modelli.connect_selected_notify(move |m| {
+                if let Some((testo, _)) = (m.selected() as usize).checked_sub(1).and_then(|i| RICERCHE.get(i)) {
+                    campo.set_text(testo);
+                    salva(&campo);
+                    m.set_selected(0);
+                }
+            });
+        }
+        fila.append(&campo);
+        fila.append(&modelli);
+        tabella.attach(&fila, 1, r, 1, 1);
+
         scheda.append(&tabella);
         scheda
     }
@@ -540,6 +580,7 @@ impl Pannello {
                     for (numero, nome) in riquadri_di_stiva() {
                         gruppo.append(&self.riquadro_di_stiva(&ini, numero, &nome, bloccato));
                     }
+                    gruppo.append(&spiegazione(self.tr(Testo::RicercaSpiegazione)));
                 }
             }
             if let Some(sp) = v.spiegazione {

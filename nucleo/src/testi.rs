@@ -240,6 +240,62 @@ testi! {
         "Regras: os ficheiros novos do ambiente de trabalho que vão para essa caixa, como «*.pdf, docx, image/*». \
          Uma caixa que mostra uma pasta põe-nos na pasta.",
     ],
+    Ricerca => ["Ricerca", "Search", "Suche", "Búsqueda", "Recherche", "Pesquisa"],
+    RicercaModello => ["Un modello…", "A template…", "Eine Vorlage…", "Una plantilla…", "Un modèle…", "Um modelo…"],
+    RicercaScaricati => [
+        "Scaricati negli ultimi 7 giorni",
+        "Downloads of the last 7 days",
+        "Downloads der letzten 7 Tage",
+        "Descargas de los últimos 7 días",
+        "Téléchargements des 7 derniers jours",
+        "Transferências dos últimos 7 dias",
+    ],
+    RicercaOggi => [
+        "Cambiati nelle ultime 24 ore",
+        "Changed in the last 24 hours",
+        "In den letzten 24 Stunden geändert",
+        "Cambiados en las últimas 24 horas",
+        "Modifiés ces dernières 24 heures",
+        "Alterados nas últimas 24 horas",
+    ],
+    RicercaGrandi => [
+        "File oltre 1 GB",
+        "Files over 1 GB",
+        "Dateien über 1 GB",
+        "Archivos de más de 1 GB",
+        "Fichiers de plus de 1 Go",
+        "Ficheiros com mais de 1 GB",
+    ],
+    RicercaImmagini => [
+        "Immagini degli ultimi 30 giorni",
+        "Images of the last 30 days",
+        "Bilder der letzten 30 Tage",
+        "Imágenes de los últimos 30 días",
+        "Images des 30 derniers jours",
+        "Imagens dos últimos 30 dias",
+    ],
+    RicercaDocumenti => [
+        "Documenti degli ultimi 30 giorni",
+        "Documents of the last 30 days",
+        "Dokumente der letzten 30 Tage",
+        "Documentos de los últimos 30 días",
+        "Documents des 30 derniers jours",
+        "Documentos dos últimos 30 dias",
+    ],
+    RicercaSpiegazione => [
+        "Ricerca: il riquadro mostra i file trovati, aggiornati da soli, e i file restano dove sono. \
+         Si scrive come «dove=scaricati; giorni=7; oltre=1G; regole=*.pdf», o si parte da un modello.",
+        "Search: the box shows the files found, kept up to date, and the files stay where they are. \
+         Write it like “dove=scaricati; giorni=7; oltre=1G; regole=*.pdf”, or start from a template.",
+        "Suche: die Kachel zeigt die gefundenen Dateien, immer aktuell; die Dateien bleiben, wo sie sind. \
+         Etwa „dove=scaricati; giorni=7; oltre=1G; regole=*.pdf“, oder eine Vorlage wählen.",
+        "Búsqueda: el cuadro muestra los archivos encontrados, siempre al día, y los archivos se quedan donde están. \
+         Se escribe como «dove=scaricati; giorni=7; oltre=1G; regole=*.pdf», o se parte de una plantilla.",
+        "Recherche : le cadre montre les fichiers trouvés, à jour, et les fichiers restent où ils sont. \
+         On l'écrit comme « dove=scaricati; giorni=7; oltre=1G; regole=*.pdf », ou on part d'un modèle.",
+        "Pesquisa: a caixa mostra os ficheiros encontrados, sempre atualizados, e os ficheiros ficam onde estão. \
+         Escreve-se como «dove=scaricati; giorni=7; oltre=1G; regole=*.pdf», ou parte-se de um modelo.",
+    ],
     BloccaRiquadri => [
         "Blocca posizione e grandezza dei riquadri",
         "Lock the position and size of the boxes",
