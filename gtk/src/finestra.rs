@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
-use plancia_nucleo::{COLORI, Lingua, PROGRAMMI, Programma, Testo, Tipo, riquadri_di_stiva, t};
+use plancia_nucleo::{COLORI, ICONE, Ini, Lingua, PROGRAMMI, Programma, TRASPARENZE, Testo, Tipo, riquadri_di_stiva, t};
 
 const APP_ID: &str = "io.github.andreae75.Plancia";
 
@@ -202,6 +202,118 @@ impl Pannello {
                 false
             }
         }
+    }
+
+    /// Le impostazioni di un riquadro di Stiva: colore, trasparenza, icone, cartella, regole.
+    fn riquadro_di_stiva(self: &Rc<Self>, ini: &Ini, numero: u32, nome: &str, bloccato: bool) -> gtk::Box {
+        let scheda = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        scheda.set_margin_top(8);
+        let titolo = gtk::Label::new(Some(&format!("{numero} · {nome}")));
+        titolo.set_xalign(0.0);
+        titolo.add_css_class("heading");
+        scheda.append(&titolo);
+        let tabella = gtk::Grid::builder().row_spacing(6).column_spacing(12).margin_start(12).build();
+
+        let mut riga = 0;
+        let mut etichetta = |testo: Testo| {
+            let l = gtk::Label::new(Some(self.tr(testo)));
+            l.set_xalign(0.0);
+            tabella.attach(&l, 0, riga, 1, 1);
+            riga += 1;
+            riga - 1
+        };
+
+        // I tre menu: il valore scritto nel file e il suo nome.
+        let menu = |chiave: String, scelte: &'static [(&'static str, Testo)], predefinito: &str| {
+            let nomi: Vec<&str> = scelte.iter().map(|(_, n)| t(*n, self.lingua)).collect();
+            let m = gtk::DropDown::from_strings(&nomi);
+            let attuale = ini.leggi(&chiave).filter(|c| !c.is_empty()).unwrap_or(predefinito).to_string();
+            m.set_selected(scelte.iter().position(|(c, _)| *c == attuale).unwrap_or(0) as u32);
+            m.set_sensitive(!bloccato);
+            m.set_halign(gtk::Align::Start);
+            let s = self.clone();
+            m.connect_selected_notify(move |m| {
+                if let Some((valore, _)) = scelte.get(m.selected() as usize) {
+                    s.scrivi_chiave(&chiave, valore);
+                }
+            });
+            m
+        };
+        let r = etichetta(Testo::Colore);
+        tabella.attach(&menu(format!("colore_{numero}"), COLORI, "auto"), 1, r, 1, 1);
+        let r = etichetta(Testo::Trasparenza);
+        tabella.attach(&menu(format!("trasparenza_{numero}"), TRASPARENZE, "normale"), 1, r, 1, 1);
+        let r = etichetta(Testo::Icone);
+        tabella.attach(&menu(format!("icone_{numero}"), ICONE, "normali"), 1, r, 1, 1);
+
+        // La cartella mostrata dal vivo, o nessuna.
+        let r = etichetta(Testo::CartellaMostrata);
+        let chiave = format!("cartella_{numero}");
+        let fila = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let attuale = ini.leggi(&chiave).filter(|c| !c.is_empty()).map(str::to_string);
+        let dove = gtk::Label::new(Some(attuale.as_deref().unwrap_or(self.tr(Testo::NessunaCartella))));
+        dove.set_xalign(0.0);
+        dove.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+        dove.set_max_width_chars(36);
+        fila.append(&dove);
+        let scegli = gtk::Button::with_label(self.tr(Testo::Scegli));
+        scegli.set_sensitive(!bloccato);
+        let togli = gtk::Button::with_label(self.tr(Testo::TogliCartella));
+        togli.set_sensitive(!bloccato);
+        togli.set_visible(attuale.is_some());
+        {
+            let (s, dove, togli, chiave) = (self.clone(), dove.clone(), togli.clone(), chiave.clone());
+            scegli.connect_clicked(move |_| {
+                let dialogo = gtk::FileDialog::builder().title(s.tr(Testo::SceltaCartella)).build();
+                let (s, dove, togli, chiave) = (s.clone(), dove.clone(), togli.clone(), chiave.clone());
+                dialogo.select_folder(Some(&s.finestra.clone()), gio::Cancellable::NONE, move |r| {
+                    let Some(cartella) = r.ok().and_then(|f| f.path()) else { return };
+                    let testo = cartella.display().to_string();
+                    if s.scrivi_chiave(&chiave, &testo) {
+                        dove.set_label(&testo);
+                        togli.set_visible(true);
+                    }
+                });
+            });
+        }
+        {
+            let (s, dove) = (self.clone(), dove.clone());
+            togli.connect_clicked(move |b| {
+                if s.scrivi_chiave(&chiave, "") {
+                    dove.set_label(s.tr(Testo::NessunaCartella));
+                    b.set_visible(false);
+                }
+            });
+        }
+        fila.append(&scegli);
+        fila.append(&togli);
+        tabella.attach(&fila, 1, r, 1, 1);
+
+        // Le regole: si salvano con Invio o lasciando il campo.
+        let r = etichetta(Testo::Regole);
+        let chiave = format!("regole_{numero}");
+        let campo = gtk::Entry::new();
+        campo.set_text(ini.leggi(&chiave).unwrap_or(""));
+        campo.set_placeholder_text(Some("*.pdf, docx, image/*"));
+        campo.set_sensitive(!bloccato);
+        campo.set_width_chars(30);
+        let salva = {
+            let s = self.clone();
+            move |c: &gtk::Entry| {
+                s.scrivi_chiave(&chiave, c.text().trim());
+            }
+        };
+        campo.connect_activate(salva.clone());
+        let fuori = gtk::EventControllerFocus::new();
+        {
+            let campo = campo.clone();
+            fuori.connect_leave(move |_| salva(&campo));
+        }
+        campo.add_controller(fuori);
+        tabella.attach(&campo, 1, r, 1, 1);
+
+        scheda.append(&tabella);
+        scheda
     }
 
     /// I cookie scritti nella pagina finiscono nel file (solo se sono cambiati).
@@ -423,28 +535,11 @@ impl Pannello {
                     });
                     gruppo.append(&menu);
                 }
-                Tipo::ColorePerRiquadro => {
+                Tipo::Riquadri => {
                     gruppo.append(&titolo_voce(t(v.titolo, self.lingua)));
-                    let nomi: Vec<&str> = COLORI.iter().map(|(_, nome)| t(*nome, self.lingua)).collect();
-                    let tabella = gtk::Grid::builder().row_spacing(4).column_spacing(12).build();
-                    for (riga, (numero, nome)) in riquadri_di_stiva().into_iter().enumerate() {
-                        let chiave = format!("{}_{numero}", v.chiave);
-                        let etichetta = gtk::Label::new(Some(&nome));
-                        etichetta.set_xalign(0.0);
-                        let menu = gtk::DropDown::from_strings(&nomi);
-                        let attuale = ini.leggi(&chiave).filter(|c| !c.is_empty()).unwrap_or(v.predefinito);
-                        menu.set_selected(COLORI.iter().position(|(c, _)| *c == attuale).unwrap_or(0) as u32);
-                        menu.set_sensitive(!bloccato);
-                        let s = self.clone();
-                        menu.connect_selected_notify(move |m| {
-                            if let Some((valore, _)) = COLORI.get(m.selected() as usize) {
-                                s.scrivi_chiave(&chiave, valore);
-                            }
-                        });
-                        tabella.attach(&etichetta, 0, riga as i32, 1, 1);
-                        tabella.attach(&menu, 1, riga as i32, 1, 1);
+                    for (numero, nome) in riquadri_di_stiva() {
+                        gruppo.append(&self.riquadro_di_stiva(&ini, numero, &nome, bloccato));
                     }
-                    gruppo.append(&tabella);
                 }
             }
             if let Some(sp) = v.spiegazione {

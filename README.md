@@ -38,7 +38,7 @@ quello scelto e il pulsante **Apri**, che lo avvia.
 | **Ferry** | niente per ora: solo Apri |
 | **Portolano** | niente per ora: solo Apri |
 | **Rusttop** | velocità di aggiornamento (alta, normale, bassa, in pausa) |
-| **Stiva** | niente per ora: solo Apri (solo Linux) |
+| **Stiva** | riquadro dei documenti nuovi, blocco; per ogni riquadro colore, trasparenza, icone, cartella mostrata e regole (solo Linux; si cambia anche con Stiva aperta) |
 
 ## Com'è fatta
 

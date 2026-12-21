@@ -26,12 +26,14 @@ pub enum Tipo {
     Segreto,
     /// Uno dei riquadri di Stiva (il numero), o nessuno (vuoto). Solo Linux.
     Riquadro,
-    /// Un colore per ogni riquadro di Stiva, nelle voci `<chiave>_<numero>`. Solo Linux.
-    ColorePerRiquadro,
+    /// Per ogni riquadro di Stiva colore, trasparenza, icone, cartella e regole, nelle voci
+    /// `colore_<n>`, `trasparenza_<n>`, `icone_<n>`, `cartella_<n>`, `regole_<n>`. Solo Linux.
+    Riquadri,
 }
 
 /// I colori dei riquadri di Stiva: il valore scritto nel file e il suo nome.
 pub const COLORI: &[(&str, Testo)] = &[
+    ("auto", Testo::ColoreAuto),
     ("scuro", Testo::ColoreScuro),
     ("grigio", Testo::ColoreGrigio),
     ("chiaro", Testo::ColoreChiaro),
@@ -40,6 +42,21 @@ pub const COLORI: &[(&str, Testo)] = &[
     ("rosso", Testo::ColoreRosso),
     ("arancione", Testo::ColoreArancione),
     ("viola", Testo::ColoreViola),
+];
+
+/// Quanto è pieno lo sfondo dei riquadri di Stiva.
+pub const TRASPARENZE: &[(&str, Testo)] = &[
+    ("piena", Testo::TrasparenzaPiena),
+    ("normale", Testo::TrasparenzaNormale),
+    ("leggera", Testo::TrasparenzaLeggera),
+    ("vetro", Testo::TrasparenzaVetro),
+];
+
+/// La grandezza delle icone nei riquadri di Stiva.
+pub const ICONE: &[(&str, Testo)] = &[
+    ("piccole", Testo::IconePiccole),
+    ("normali", Testo::IconeNormali),
+    ("grandi", Testo::IconeGrandi),
 ];
 
 /// I riquadri di Stiva che ci sono adesso: numero e nome, in ordine di numero.
@@ -300,11 +317,18 @@ pub const PROGRAMMI: &[Programma] = &[
                 predefinito: "",
             },
             Voce {
-                chiave: "colore",
-                tipo: Tipo::ColorePerRiquadro,
-                titolo: Testo::ColoreRiquadri,
+                chiave: "blocca",
+                tipo: Tipo::Spunta,
+                titolo: Testo::BloccaRiquadri,
                 spiegazione: None,
-                predefinito: "scuro",
+                predefinito: "false",
+            },
+            Voce {
+                chiave: "riquadri",
+                tipo: Tipo::Riquadri,
+                titolo: Testo::ColoreRiquadri,
+                spiegazione: Some(Testo::RegoleSpiegazione),
+                predefinito: "",
             },
         ],
     },
@@ -358,7 +382,8 @@ mod prove {
         if cfg!(target_os = "linux") {
             assert_eq!(r, [(1, "Dischi".to_string()), (2, "Lavoro".to_string())]);
         }
-        assert!(COLORI.iter().any(|(c, _)| *c == "scuro"));
+        assert_eq!(COLORI[0].0, "auto");
+        assert!(TRASPARENZE.iter().any(|(c, _)| *c == "normale") && ICONE.iter().any(|(c, _)| *c == "normali"));
     }
 
     #[test]
