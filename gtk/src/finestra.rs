@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
-use plancia_nucleo::{Lingua, PROGRAMMI, Programma, Testo, Tipo, t};
+use plancia_nucleo::{COLORI, Lingua, PROGRAMMI, Programma, Testo, Tipo, riquadri_di_stiva, t};
 
 const APP_ID: &str = "io.github.andreae75.Plancia";
 
@@ -179,13 +179,18 @@ impl Pannello {
     /// Scrive una voce del programma della pagina nel suo file, rileggendolo prima.
     /// `false` (e un avviso) se non si è potuto salvare.
     fn scrivi(&self, voce: usize, valore: &str) -> bool {
+        let Some(v) = self.programma().voci.get(voce) else { return false };
+        self.scrivi_chiave(v.chiave, valore)
+    }
+
+    /// Come `scrivi`, per una chiave qualsiasi del programma (i colori dei riquadri).
+    fn scrivi_chiave(&self, chiave: &str, valore: &str) -> bool {
         let p = self.programma();
-        let Some(v) = p.voci.get(voce) else { return false };
         let mut ini = p.ini();
-        if ini.leggi(v.chiave).unwrap_or("") == valore && ini.percorso().exists() {
+        if ini.leggi(chiave).unwrap_or("") == valore && ini.percorso().exists() {
             return true;
         }
-        ini.scrivi(v.chiave, valore);
+        ini.scrivi(chiave, valore);
         match ini.salva() {
             Ok(()) => true,
             Err(e) => {
@@ -263,6 +268,8 @@ impl Pannello {
         self.segreti.borrow_mut().clear();
         let aperto_ora = aperto(p);
         self.aperto.set(aperto_ora);
+        // Chi rilegge da solo le impostazioni si cambia anche mentre è aperto.
+        let bloccato = aperto_ora && !p.dal_vivo();
         let installato = installato(p);
 
         // In cima: icona, nome, cosa fa, «Apri».
@@ -299,7 +306,7 @@ impl Pannello {
         if !installato {
             self.pagina.append(&spiegazione(self.tr(Testo::NonInstallatoQui)));
         }
-        if aperto_ora && !p.voci.is_empty() {
+        if bloccato && !p.voci.is_empty() {
             let avviso = gtk::Label::new(Some(&self.tr(Testo::Aperto).replace("{}", p.nome)));
             avviso.set_wrap(true);
             avviso.set_xalign(0.0);
@@ -323,7 +330,7 @@ impl Pannello {
                 Tipo::Spunta => {
                     let c = gtk::CheckButton::with_label(t(v.titolo, self.lingua));
                     c.set_active(v.spuntata(&ini));
-                    c.set_sensitive(!aperto_ora);
+                    c.set_sensitive(!bloccato);
                     let s = self.clone();
                     c.connect_toggled(move |c| {
                         s.scrivi(n, if c.is_active() { "true" } else { "false" });
@@ -336,7 +343,7 @@ impl Pannello {
                     let menu = gtk::DropDown::from_strings(&nomi);
                     let attuale = v.valore(&ini);
                     menu.set_selected(voci.iter().position(|(c, _)| *c == attuale).unwrap_or(0) as u32);
-                    menu.set_sensitive(!aperto_ora);
+                    menu.set_sensitive(!bloccato);
                     menu.set_halign(gtk::Align::Start);
                     let s = self.clone();
                     menu.connect_selected_notify(move |m| {
@@ -358,7 +365,7 @@ impl Pannello {
                     etichetta.set_tooltip_text(Some(&cartella));
                     fila.append(&etichetta);
                     let scegli = gtk::Button::with_label(self.tr(Testo::Scegli));
-                    scegli.set_sensitive(!aperto_ora);
+                    scegli.set_sensitive(!bloccato);
                     let (s, e) = (self.clone(), etichetta.clone());
                     scegli.connect_clicked(move |_| {
                         let dialogo = gtk::FileDialog::builder()
@@ -381,7 +388,7 @@ impl Pannello {
                     gruppo.append(&titolo_voce(t(v.titolo, self.lingua)));
                     let campo = gtk::PasswordEntry::new();
                     campo.set_text(ini.leggi(v.chiave).unwrap_or(""));
-                    campo.set_sensitive(!aperto_ora);
+                    campo.set_sensitive(!bloccato);
                     campo.set_size_request(380, -1);
                     campo.set_halign(gtk::Align::Start);
                     let s = self.clone();
@@ -393,6 +400,51 @@ impl Pannello {
                     campo.add_controller(fuori);
                     gruppo.append(&campo);
                     self.segreti.borrow_mut().push((n, campo));
+                }
+                Tipo::Riquadro => {
+                    gruppo.append(&titolo_voce(t(v.titolo, self.lingua)));
+                    let riquadri = riquadri_di_stiva();
+                    let mut nomi = vec![self.tr(Testo::NessunRiquadro).to_string()];
+                    nomi.extend(riquadri.iter().map(|(_, nome)| nome.clone()));
+                    let nomi: Vec<&str> = nomi.iter().map(String::as_str).collect();
+                    let menu = gtk::DropDown::from_strings(&nomi);
+                    let attuale = v.valore(&ini);
+                    let scelto = riquadri.iter().position(|(numero, _)| numero.to_string() == attuale);
+                    menu.set_selected(scelto.map_or(0, |i| i + 1) as u32);
+                    menu.set_sensitive(!bloccato);
+                    menu.set_halign(gtk::Align::Start);
+                    let s = self.clone();
+                    menu.connect_selected_notify(move |m| {
+                        let valore = match m.selected() as usize {
+                            0 => String::new(),
+                            i => riquadri.get(i - 1).map(|r| r.0.to_string()).unwrap_or_default(),
+                        };
+                        s.scrivi(n, &valore);
+                    });
+                    gruppo.append(&menu);
+                }
+                Tipo::ColorePerRiquadro => {
+                    gruppo.append(&titolo_voce(t(v.titolo, self.lingua)));
+                    let nomi: Vec<&str> = COLORI.iter().map(|(_, nome)| t(*nome, self.lingua)).collect();
+                    let tabella = gtk::Grid::builder().row_spacing(4).column_spacing(12).build();
+                    for (riga, (numero, nome)) in riquadri_di_stiva().into_iter().enumerate() {
+                        let chiave = format!("{}_{numero}", v.chiave);
+                        let etichetta = gtk::Label::new(Some(&nome));
+                        etichetta.set_xalign(0.0);
+                        let menu = gtk::DropDown::from_strings(&nomi);
+                        let attuale = ini.leggi(&chiave).filter(|c| !c.is_empty()).unwrap_or(v.predefinito);
+                        menu.set_selected(COLORI.iter().position(|(c, _)| *c == attuale).unwrap_or(0) as u32);
+                        menu.set_sensitive(!bloccato);
+                        let s = self.clone();
+                        menu.connect_selected_notify(move |m| {
+                            if let Some((valore, _)) = COLORI.get(m.selected() as usize) {
+                                s.scrivi_chiave(&chiave, valore);
+                            }
+                        });
+                        tabella.attach(&etichetta, 0, riga as i32, 1, 1);
+                        tabella.attach(&menu, 1, riga as i32, 1, 1);
+                    }
+                    gruppo.append(&tabella);
                 }
             }
             if let Some(sp) = v.spiegazione {

@@ -24,6 +24,43 @@ pub enum Tipo {
     Cartella,
     /// Un testo da non mostrare in chiaro (un cookie). Resta solo nel file del Mac.
     Segreto,
+    /// Uno dei riquadri di Stiva (il numero), o nessuno (vuoto). Solo Linux.
+    Riquadro,
+    /// Un colore per ogni riquadro di Stiva, nelle voci `<chiave>_<numero>`. Solo Linux.
+    ColorePerRiquadro,
+}
+
+/// I colori dei riquadri di Stiva: il valore scritto nel file e il suo nome.
+pub const COLORI: &[(&str, Testo)] = &[
+    ("scuro", Testo::ColoreScuro),
+    ("grigio", Testo::ColoreGrigio),
+    ("chiaro", Testo::ColoreChiaro),
+    ("blu", Testo::ColoreBlu),
+    ("verde", Testo::ColoreVerde),
+    ("rosso", Testo::ColoreRosso),
+    ("arancione", Testo::ColoreArancione),
+    ("viola", Testo::ColoreViola),
+];
+
+/// I riquadri di Stiva che ci sono adesso: numero e nome, in ordine di numero.
+/// Uno per file in `stiva/riquadri/`, con il nome nella prima riga `# nome`.
+pub fn riquadri_di_stiva() -> Vec<(u32, String)> {
+    let cartella = rustbox::impostazioni::cartella_di_configurazione()
+        .unwrap_or_default()
+        .join("stiva/riquadri");
+    let mut riquadri: Vec<(u32, String)> = std::fs::read_dir(cartella)
+        .into_iter()
+        .flatten()
+        .filter_map(|f| {
+            let f = f.ok()?;
+            let numero: u32 = f.file_name().to_str()?.parse().ok()?;
+            let testo = std::fs::read_to_string(f.path()).unwrap_or_default();
+            let nome = testo.lines().find_map(|r| r.strip_prefix("# ")).unwrap_or("Stiva").to_string();
+            Some((numero, nome))
+        })
+        .collect();
+    riquadri.sort_unstable();
+    riquadri
 }
 
 /// Una voce del file delle impostazioni di un programma.
@@ -75,6 +112,12 @@ impl Programma {
     /// La pagina comune (Rustbox), che non è un'app da aprire.
     pub fn comune(&self) -> bool {
         self.id.is_empty()
+    }
+
+    /// Rilegge da solo le impostazioni mentre è aperto (Stiva, che è sempre aperta):
+    /// la sua pagina si cambia anche allora.
+    pub fn dal_vivo(&self) -> bool {
+        self.cartella == "stiva"
     }
 
     /// Il suo file delle impostazioni, letto adesso.
@@ -248,7 +291,22 @@ pub const PROGRAMMI: &[Programma] = &[
         cartella: "stiva",
         gruppo: "Stiva",
         descrizione: Testo::DescrizioneStiva,
-        voci: &[],
+        voci: &[
+            Voce {
+                chiave: "nuovi",
+                tipo: Tipo::Riquadro,
+                titolo: Testo::RiquadroNuovi,
+                spiegazione: Some(Testo::RiquadroNuoviSpiegazione),
+                predefinito: "",
+            },
+            Voce {
+                chiave: "colore",
+                tipo: Tipo::ColorePerRiquadro,
+                titolo: Testo::ColoreRiquadri,
+                spiegazione: None,
+                predefinito: "scuro",
+            },
+        ],
     },
 ];
 
@@ -283,6 +341,24 @@ mod prove {
         let lingue: Vec<_> =
             PROGRAMMI.iter().filter(|p| p.voci.iter().any(|v| v.chiave == "lingua")).map(|p| p.nome).collect();
         assert_eq!(lingue, ["Rustbox"]);
+    }
+
+    #[test]
+    fn i_riquadri_di_stiva() {
+        let base = std::env::temp_dir().join(format!("plancia-stiva-{}", std::process::id()));
+        std::fs::create_dir_all(base.join("stiva/riquadri")).unwrap();
+        std::fs::write(base.join("stiva/riquadri/2"), "# Lavoro\nfile:///a\n").unwrap();
+        std::fs::write(base.join("stiva/riquadri/1"), "# Dischi\n#! dischi\n").unwrap();
+        std::fs::write(base.join("stiva/riquadri/2.nuovo"), "# Mezzo\n").unwrap();
+        // SAFETY: le prove di questo modulo non leggono altre variabili d'ambiente.
+        unsafe { std::env::set_var("XDG_CONFIG_HOME", &base) };
+        let r = riquadri_di_stiva();
+        unsafe { std::env::remove_var("XDG_CONFIG_HOME") };
+        std::fs::remove_dir_all(&base).unwrap();
+        if cfg!(target_os = "linux") {
+            assert_eq!(r, [(1, "Dischi".to_string()), (2, "Lavoro".to_string())]);
+        }
+        assert!(COLORI.iter().any(|(c, _)| *c == "scuro"));
     }
 
     #[test]

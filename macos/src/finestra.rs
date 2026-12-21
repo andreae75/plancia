@@ -347,6 +347,8 @@ fn disegna_pagina(s: &mut Stato, d: &Delegato, mtm: MainThreadMarker) {
         let gruppo = rb::pila(mtm, true, 4.0);
         gruppo.setAlignment(NSLayoutAttribute::Leading);
         match v.tipo {
+            // I riquadri di Stiva: Stiva c'è solo su Linux.
+            Tipo::Riquadro | Tipo::ColorePerRiquadro => {}
             Tipo::Spunta => {
                 let c = unsafe {
                     NSButton::checkboxWithTitle_target_action(&ns(t(v.titolo, l)), destinatario, Some(sel!(spunta:)), mtm)
