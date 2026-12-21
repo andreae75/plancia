@@ -5,6 +5,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(windows)]
+mod aggiorna;
+#[cfg(windows)]
 mod finestra;
 #[cfg(windows)]
 mod testi;

@@ -13,6 +13,7 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
 };
 use windows_reactor::*;
 
+use crate::aggiorna::{self, Stato, Voce};
 use crate::testi::{self, tw};
 
 #[derive(Clone)]
@@ -27,6 +28,11 @@ enum Messaggio {
     ApriCartella,
     ProgrammiPredefiniti,
     Pronta,
+    /// Controlla gli aggiornamenti, senza toccare niente.
+    Controlla,
+    /// Aggiorna un programma, o tutti.
+    Aggiorna(Option<String>),
+    Controllato(Result<Vec<Voce>, String>),
     /// Ogni due secondi: quali programmi sono aperti.
     Giro,
     Niente,
@@ -37,6 +43,10 @@ struct Plancia {
     errore: Option<String>,
     /// Per ogni programma: è aperto adesso?
     aperti: Vec<bool>,
+    /// Gli aggiornamenti, dopo il primo controllo.
+    voci: Vec<Voce>,
+    /// Lo script sta lavorando: `true` se compila.
+    occupato: Option<bool>,
 }
 
 /// La cartella di Plancia, dove stanno anche gli altri programmi.
@@ -318,6 +328,9 @@ impl Plancia {
                         .into(),
                 ),
             ));
+            if aggiorna::script(&cartella()).is_some() {
+                righe.extend(self.aggiornamenti(vista));
+            }
         }
         if p.ini().percorso().exists() {
             righe.push((
@@ -358,6 +371,115 @@ impl Plancia {
             .into()
     }
 
+    fn lancia(&mut self, contesto: &ComponentContext<Self>, compila: bool, solo: Option<String>) {
+        let Some(script) = aggiorna::script(&cartella()) else {
+            return;
+        };
+        if self.occupato.is_some() {
+            return;
+        }
+        self.occupato = Some(compila);
+        contesto.spawn_background(move |_| {
+            Messaggio::Controllato(aggiorna::esegui(script, compila, solo))
+        });
+    }
+
+    /// Le righe degli aggiornamenti, sotto le impostazioni comuni.
+    fn aggiornamenti(&self, vista: &mut ViewContext<Self>) -> Vec<(u64, View)> {
+        let libero = self.occupato.is_none();
+        let mut pulsanti: Vec<(u64, View)> = vec![(
+            0,
+            Button::new()
+                .is_enabled(libero)
+                .on_click(vista.message(Messaggio::Controlla))
+                .content(tw(testi::Testo::Controlla))
+                .into(),
+        )];
+        if self.voci.iter().any(|v| v.stato == Stato::DaAggiornare) {
+            pulsanti.push((
+                1,
+                Button::new()
+                    .style(ButtonStyle::Accent)
+                    .is_enabled(libero)
+                    .on_click(vista.message(Messaggio::Aggiorna(None)))
+                    .content(tw(testi::Testo::AggiornaTutto))
+                    .into(),
+            ));
+        }
+        let mut righe = vec![(
+            110,
+            Self::riga(
+                tw(testi::Testo::Aggiornamenti),
+                Some(tw(testi::Testo::AggiornamentiSpiegazione)),
+                StackPanel::new()
+                    .orientation(Orientation::Horizontal)
+                    .spacing(8.0)
+                    .keyed_children(pulsanti),
+            ),
+        )];
+        if let Some(compila) = self.occupato {
+            righe.push((
+                111,
+                InfoBar::new()
+                    .severity(InfoBarSeverity::Informational)
+                    .message(tw(if compila {
+                        testi::Testo::Compilo
+                    } else {
+                        testi::Testo::Controllo
+                    }))
+                    .is_closable(false)
+                    .is_open(true)
+                    .into(),
+            ));
+        }
+        if self
+            .voci
+            .iter()
+            .any(|v| v.nome == "Plancia" && v.stato == Stato::AppenaAggiornato)
+        {
+            righe.push((
+                112,
+                InfoBar::new()
+                    .severity(InfoBarSeverity::Success)
+                    .message(tw(testi::Testo::RiapriPlancia))
+                    .is_closable(false)
+                    .is_open(true)
+                    .into(),
+            ));
+        }
+        for (i, v) in self.voci.iter().enumerate() {
+            let testo = tw(match v.stato {
+                Stato::Aggiornato => testi::Testo::Aggiornato,
+                Stato::DaAggiornare => testi::Testo::Disponibile,
+                Stato::AppenaAggiornato => testi::Testo::AppenaAggiornato,
+                Stato::Saltato => testi::Testo::Saltato,
+                Stato::Errore => testi::Testo::NonRiuscito,
+            });
+            let versioni = match v.stato {
+                Stato::DaAggiornare if !v.installata.is_empty() => {
+                    format!("{testo}: {} → {}", v.installata, v.github)
+                }
+                Stato::DaAggiornare => format!("{testo}: {}", v.github),
+                Stato::AppenaAggiornato => format!("{testo}: {}", v.github),
+                _ => format!("{testo} · {}", v.installata),
+            };
+            let controllo: View = if v.stato == Stato::DaAggiornare {
+                Button::new()
+                    .is_enabled(libero)
+                    .on_click(vista.message(Messaggio::Aggiorna(Some(v.nome.clone()))))
+                    .content(tw(testi::Testo::Aggiorna))
+                    .into()
+            } else {
+                View::empty()
+            };
+            righe.push((
+                120 + i as u64,
+                Self::riga(&v.nome, Some(&versioni), controllo),
+            ));
+        }
+        righe
+    }
+
     fn imposta(&mut self, n: usize, i: usize, valore: &str) {
         let p = &PROGRAMMI[n];
         if self.aperti.get(n).copied().unwrap_or(false) {
@@ -390,6 +512,8 @@ impl Component for Plancia {
             pagina,
             errore: None,
             aperti: aperti(),
+            voci: Vec::new(),
+            occupato: None,
         }
     }
 
@@ -429,6 +553,26 @@ impl Component for Plancia {
                     .spawn();
             }
             Messaggio::Pronta => rustbox::finestra::icona(),
+            Messaggio::Controlla => self.lancia(contesto, false, None),
+            Messaggio::Aggiorna(solo) => self.lancia(contesto, true, solo),
+            Messaggio::Controllato(esito) => {
+                self.occupato = None;
+                match esito {
+                    Ok(nuove) => {
+                        self.errore = None;
+                        // Aggiornandone uno solo tornano solo i suoi dati.
+                        for v in nuove {
+                            match self.voci.iter_mut().find(|a| a.nome == v.nome) {
+                                Some(a) => *a = v,
+                                None => self.voci.push(v),
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        self.errore = Some(format!("{}: {e}", tw(testi::Testo::NonRiuscito)))
+                    }
+                }
+            }
             Messaggio::Giro => {
                 self.aperti = aperti();
                 Self::giro(contesto);
