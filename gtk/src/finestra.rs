@@ -42,7 +42,11 @@ fn lingua_iniziale() -> Lingua {
 
 /// Il nome del comando di un programma: `Rustabile` → `rustabile`.
 fn comando(p: &Programma) -> String {
-    p.nome.to_lowercase()
+    match p.nome {
+        // Il comando `kadarr` e' il servizio (nel container): sul desktop c'e' la sua finestra.
+        "Kadarr" => "kadarr-finestra".into(),
+        nome => nome.to_lowercase(),
+    }
 }
 
 /// Il programma è aperto adesso? Si guarda il nome dei processi.
@@ -123,6 +127,7 @@ fn nome_icona(p: &Programma) -> &'static str {
         "Rustabile" => "io.github.andreae75.Rustabile",
         "Portolano" => "io.github.andreae75.Portolano",
         "Rusttop" => "io.github.andreae75.Rusttop",
+        "Kadarr" => "io.github.andreae75.Kadarr",
         "Stiva" => "io.github.andreae75.Stiva",
         "Ferry" => "org.ferry.Ferry",
         _ => "",
@@ -574,6 +579,25 @@ impl Pannello {
                         s.scrivi(n, &valore);
                     });
                     gruppo.append(&menu);
+                }
+                Tipo::Scritta => {
+                    gruppo.append(&titolo_voce(t(v.titolo, self.lingua)));
+                    let campo = gtk::Entry::new();
+                    campo.set_text(&v.valore(&ini));
+                    campo.set_sensitive(!bloccato);
+                    campo.set_size_request(380, -1);
+                    campo.set_halign(gtk::Align::Start);
+                    let s = self.clone();
+                    campo.connect_activate(move |c| {
+                        s.scrivi(n, c.text().trim());
+                    });
+                    let fuori = gtk::EventControllerFocus::new();
+                    let (s, c) = (self.clone(), campo.clone());
+                    fuori.connect_leave(move |_| {
+                        s.scrivi(n, c.text().trim());
+                    });
+                    campo.add_controller(fuori);
+                    gruppo.append(&campo);
                 }
                 Tipo::Riquadri => {
                     gruppo.append(&titolo_voce(t(v.titolo, self.lingua)));

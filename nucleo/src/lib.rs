@@ -30,6 +30,8 @@ pub enum Tipo {
     /// `colore_<n>`, `trasparenza_<n>`, `icone_<n>`, `cartella_<n>`, `regole_<n>`, `ricerca_<n>`.
     /// Solo Linux.
     Riquadri,
+    /// Un testo libero su una riga (un indirizzo), salvato con Invio o uscendo dal campo.
+    Scritta,
 }
 
 /// I colori dei riquadri di Stiva: il valore scritto nel file e il suo nome.
@@ -141,10 +143,10 @@ impl Programma {
         self.id.is_empty()
     }
 
-    /// Rilegge da solo le impostazioni mentre è aperto (Stiva, che è sempre aperta):
+    /// Rilegge da solo le impostazioni mentre è aperto (Stiva, che è sempre aperta, e Kadarr):
     /// la sua pagina si cambia anche allora.
     pub fn dal_vivo(&self) -> bool {
-        self.cartella == "stiva"
+        matches!(self.cartella, "stiva" | "kadarr")
     }
 
     /// Il suo file delle impostazioni, letto adesso.
@@ -284,6 +286,20 @@ pub const PROGRAMMI: &[Programma] = &[
         gruppo: "Ferry",
         descrizione: Testo::DescrizioneFerry,
         voci: &[],
+    },
+    Programma {
+        nome: "Kadarr",
+        id: "io.github.andreae75.kadarr",
+        cartella: "kadarr",
+        gruppo: "Kadarr",
+        descrizione: Testo::DescrizioneKadarr,
+        voci: &[Voce {
+            chiave: "indirizzo",
+            tipo: Tipo::Scritta,
+            titolo: Testo::IndirizzoKadarr,
+            spiegazione: Some(Testo::IndirizzoKadarrSpiegazione),
+            predefinito: "http://localhost:8085",
+        }],
     },
     Programma {
         nome: "Portolano",
