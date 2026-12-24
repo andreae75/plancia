@@ -10,7 +10,7 @@ quello scelto e il pulsante **Apri**, che lo avvia.
 
 - Ogni modifica si scrive subito nel file del programma (`impostazioni.ini` nella sua
   cartella di configurazione: `~/Library/Application Support/<programma>/` sul Mac,
-  `~/.config/<programma>/` su Linux). Il file
+  `~/.config/<programma>/` su Linux, `%APPDATA%\<programma>\` su Windows). Il file
   si rilegge prima di ogni modifica e si cambia solo la riga toccata: le altre voci
   restano com'erano.
 - Se un programma è aperto, le sue impostazioni si vedono ma non si cambiano: alla chiusura
@@ -25,7 +25,7 @@ quello scelto e il pulsante **Apri**, che lo avvia.
   dal registro di `cargo install` (`~/.local/.crates.toml` o `~/.cargo/.crates.toml`;
   Ferry la dice lui con `ferry --version`).
 - Interfaccia in italiano, inglese, tedesco, spagnolo, francese e portoghese: segue la
-  lingua comune di Rustbox (o quella del Mac). Per provarne una al volo: `PLANCIA_LINGUA=de`.
+  lingua comune di Rustbox (o quella del Mac). Per provarne una al volo: `PLANCIA_LINGUA=de` (su Windows `RUSTBOX_LINGUA=de`).
 
 ## I programmi
 
@@ -45,6 +45,10 @@ quello scelto e il pulsante **Apri**, che lo avvia.
 - `nucleo/`: quali programmi ci sono, quali impostazioni hanno, i testi nelle sei lingue.
 - `macos/`: la finestra per Mac, AppKit nativo con le crate `objc2`.
 - `gtk/`: la finestra per Linux, GTK4. Il programma da aprire lo cerca tra i comandi (`rustabile`, `ferry`…) e sa se è già aperto guardando i processi.
+- `winui/`: la finestra per Windows, WinUI 3 con `windows-reactor`. Le stesse pagine del
+  Mac, più «Solo una copia aperta» (comune e per Retino e Portolano), i programmi
+  predefiniti di Windows e la cartella dei programmi. I programmi aprono Plancia con
+  l'ingranaggio, alla loro pagina (`--pagina retino`).
 - La lettura e la scrittura dei file stanno nella libreria comune
   [rustbox](https://github.com/andreae75/rustbox) (`rustbox::impostazioni`).
 
@@ -63,5 +67,9 @@ Su Linux (GTK4), per installarla per l'utente in `~/.local` (niente sudo):
 Lo script usa `cargo install`, così la versione resta registrata; mette anche il
 lanciatore, l'icona della Plancia e quelle dei programmi che su Linux non ne installano
 una propria.
+
+Su Windows `cargo build --release -p plancia-winui` produce un solo `Plancia.exe`, da mettere
+nella stessa cartella degli altri programmi (per esempio `C:\Bin\Rustbox`): l'ingranaggio
+dei programmi la cerca lì.
 
 Il codice è scritto con l'aiuto dell'IA (Claude). Licenza MIT.

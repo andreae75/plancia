@@ -1,6 +1,6 @@
 //! Il pannello di controllo di Rustbox: quali programmi ci sono, quali impostazioni
 //! hanno e come si chiamano nelle sei lingue. Leggere e scrivere i file lo fa
-//! `rustbox::impostazioni`; la finestra sta in `macos/`.
+//! `rustbox::impostazioni`; le finestre stanno in `macos/` e `winui/`.
 //!
 //! Ogni programma tiene le sue impostazioni nel suo `impostazioni.ini` (nella cartella
 //! di configurazione del sistema): la Plancia cambia solo le voci che conosce e lascia
@@ -166,6 +166,57 @@ const SPIEGA_COOKIE: Testo = Testo::CookieSpiegazione;
 #[cfg(not(target_os = "macos"))]
 const SPIEGA_COOKIE: Testo = Testo::CookieSpiegazioneQui;
 
+const VOCE_LINGUA: Voce = Voce {
+    chiave: "lingua",
+    tipo: Tipo::Scelta(LINGUE),
+    titolo: Testo::Lingua,
+    spiegazione: Some(Testo::LinguaComuneSpiegazione),
+    predefinito: "auto",
+};
+
+// «Solo una copia aperta» serve solo su Windows: sul Mac un'app è già una sola.
+const UNA_COPIA_COMUNE: Voce = Voce {
+    chiave: "una_copia",
+    tipo: Tipo::Spunta,
+    titolo: Testo::UnaCopia,
+    spiegazione: Some(Testo::UnaCopiaSpiegazione),
+    predefinito: "true",
+};
+
+/// Per un programma: la sua scelta, o quella comune (`rustbox::impostazioni::una_copia`).
+const UNA_COPIA: Voce = Voce {
+    chiave: "una_copia",
+    tipo: Tipo::Scelta(&[
+        ("generale", Testo::ComeRustbox),
+        ("true", Testo::Si),
+        ("false", Testo::No),
+    ]),
+    titolo: Testo::UnaCopia,
+    spiegazione: Some(Testo::UnaCopiaSpiegazione),
+    predefinito: "generale",
+};
+
+const RIPRENDI_FUMETTO: Voce = Voce {
+    chiave: "riprendi",
+    tipo: Tipo::Spunta,
+    titolo: Testo::RiprendiPagina,
+    spiegazione: Some(Testo::RiprendiPaginaSpiegazione),
+    predefinito: "true",
+};
+
+/// I formati di Typst che Portolano accetta.
+const FORMATO_PAGINA: Voce = Voce {
+    chiave: "pagina",
+    tipo: Tipo::Scelta(&[
+        ("a4", Testo::A4),
+        ("us-letter", Testo::Lettera),
+        ("a5", Testo::A5),
+    ]),
+    titolo: Testo::FormatoPagina,
+    spiegazione: Some(Testo::FormatoPaginaSpiegazione),
+    predefinito: "a4",
+};
+
 const LINGUE: &[(&str, Testo)] = &[
     ("auto", SISTEMA),
     ("it", Testo::Italiano),
@@ -185,13 +236,11 @@ pub const PROGRAMMI: &[Programma] = &[
         cartella: "rustbox",
         gruppo: "Rustbox",
         descrizione: Testo::DescrizioneRustbox,
-        voci: &[Voce {
-            chiave: "lingua",
-            tipo: Tipo::Scelta(LINGUE),
-            titolo: Testo::Lingua,
-            spiegazione: Some(Testo::LinguaComuneSpiegazione),
-            predefinito: "auto",
-        }],
+        voci: if cfg!(windows) {
+            &[VOCE_LINGUA, UNA_COPIA_COMUNE] as &[Voce]
+        } else {
+            &[VOCE_LINGUA]
+        },
     },
     Programma {
         nome: "Pescatore",
@@ -240,7 +289,14 @@ pub const PROGRAMMI: &[Programma] = &[
         cartella: "retino",
         gruppo: "Retino",
         descrizione: Testo::DescrizioneRetino,
-        voci: &[],
+        // Il Retino per GTK non riprende ancora dalla pagina lasciata.
+        voci: if cfg!(windows) {
+            &[RIPRENDI_FUMETTO, UNA_COPIA] as &[Voce]
+        } else if cfg!(target_os = "macos") {
+            &[RIPRENDI_FUMETTO]
+        } else {
+            &[]
+        },
     },
     Programma {
         nome: "Rustabile",
@@ -307,7 +363,19 @@ pub const PROGRAMMI: &[Programma] = &[
         cartella: "portolano",
         gruppo: "Portolano",
         descrizione: Testo::DescrizionePortolano,
-        voci: &[],
+        voci: if cfg!(windows) {
+            &[FORMATO_PAGINA, UNA_COPIA] as &[Voce]
+        } else {
+            &[FORMATO_PAGINA]
+        },
+    },
+    Programma {
+        nome: "Cannocchiale",
+        id: "io.github.andreae75.cannocchiale",
+        cartella: "cannocchiale",
+        gruppo: "Cannocchiale",
+        descrizione: Testo::DescrizioneCannocchiale,
+        voci: if cfg!(windows) { &[UNA_COPIA] } else { &[] },
     },
     Programma {
         nome: "Rusttop",
