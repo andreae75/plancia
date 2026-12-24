@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
+use crate::aggiorna::{self, Stato};
 use plancia_nucleo::{COLORI, ICONE, Ini, Lingua, PROGRAMMI, Programma, RICERCHE, TRASPARENZE, Testo, Tipo, riquadri_di_stiva, t};
 
 const APP_ID: &str = "io.github.andreae75.Plancia";
@@ -28,6 +29,10 @@ struct Pannello {
     aperto: Cell<bool>,
     /// I campi dei cookie della pagina, con il numero della loro voce.
     segreti: RefCell<Vec<(usize, gtk::PasswordEntry)>>,
+    /// Gli aggiornamenti, dopo il primo controllo.
+    voci: RefCell<Vec<aggiorna::Voce>>,
+    /// Si sta controllando (`Some(false)`) o compilando (`Some(true)`).
+    occupato: Cell<Option<bool>>,
 }
 
 /// La lingua della Plancia: `PLANCIA_LINGUA` per provarne una al volo, poi quella comune
@@ -129,6 +134,7 @@ fn nome_icona(p: &Programma) -> &'static str {
         "Rusttop" => "io.github.andreae75.Rusttop",
         "Kadarr" => "io.github.andreae75.Kadarr",
         "Stiva" => "io.github.andreae75.Stiva",
+        "Cannocchiale" => "io.github.andreae75.Cannocchiale",
         "Ferry" => "org.ferry.Ferry",
         _ => "",
     };
@@ -170,6 +176,42 @@ fn corto(percorso: &std::path::Path) -> String {
         Ok(casa) if tutto.starts_with(&casa) => format!("~{}", &tutto[casa.len()..]),
         _ => tutto,
     }
+}
+
+/// Il lanciatore (`.desktop`) del programma, se è installato.
+fn lanciatore(p: &Programma) -> Option<gio::AppInfo> {
+    let id = match p.nome {
+        "Ferry" => "org.ferry.Ferry".to_string(),
+        nome => format!("io.github.andreae75.{nome}"),
+    };
+    let id = format!("{id}.desktop");
+    gio::AppInfo::all().into_iter().find(|a| a.id().is_some_and(|i| i == id))
+}
+
+/// Le estensioni di un tipo di file, dal database dei tipi (`*.cbz` → `.cbz`).
+fn estensioni(tipo: &str) -> Vec<String> {
+    let mut cartelle = vec![glib::user_data_dir()];
+    cartelle.extend(glib::system_data_dirs());
+    let mut trovate = Vec::new();
+    for c in cartelle {
+        let Ok(testo) = std::fs::read_to_string(c.join("mime/globs2")) else { continue };
+        // "50:application/vnd.comicbook+zip:*.cbz"
+        for riga in testo.lines() {
+            let mut parti = riga.splitn(3, ':');
+            let (_, Some(t), Some(glob)) = (parti.next(), parti.next(), parti.next()) else { continue };
+            let glob = glob.split(':').next().unwrap_or(glob);
+            if t == tipo
+                && let Some(e) = glob.strip_prefix("*.")
+                && !e.contains(['*', '?', '['])
+            {
+                let e = format!(".{}", e.to_lowercase());
+                if !trovate.contains(&e) {
+                    trovate.push(e);
+                }
+            }
+        }
+    }
+    trovate
 }
 
 impl Pannello {
@@ -410,6 +452,237 @@ impl Pannello {
         }
     }
 
+    /// Il programma di Rustbox con questo comando, per nome e icona.
+    fn di_comando(comando: &str) -> Option<&'static Programma> {
+        PROGRAMMI.iter().find(|p| !p.comune() && self::comando(p) == comando)
+    }
+
+    /// Avvia un controllo (`None`) o un aggiornamento (`Some`: quelli da aggiornare) su un
+    /// altro thread; alla fine si ridisegna la pagina, se è ancora quella di Rustbox.
+    fn lancia(self: &Rc<Self>, da_aggiornare: Option<Vec<aggiorna::Voce>>) {
+        if self.occupato.get().is_some() {
+            return;
+        }
+        self.occupato.set(Some(da_aggiornare.is_some()));
+        if self.programma().comune() {
+            self.disegna();
+        }
+        let s = self.clone();
+        glib::spawn_future_local(async move {
+            let lavoro = gio::spawn_blocking(move || match da_aggiornare {
+                None => aggiorna::controlla(),
+                Some(voci) => voci.into_iter().map(aggiorna::aggiorna).collect(),
+            });
+            let nuove = lavoro.await.unwrap_or_default();
+            {
+                let mut voci = s.voci.borrow_mut();
+                for v in nuove {
+                    match voci.iter_mut().find(|a| a.comando == v.comando) {
+                        Some(a) => *a = v,
+                        None => voci.push(v),
+                    }
+                }
+            }
+            s.occupato.set(None);
+            if s.programma().comune() {
+                s.disegna();
+            }
+        });
+    }
+
+    /// Nella pagina di Rustbox: «Controlla», «Aggiorna tutto» e un programma per riga.
+    fn aggiornamenti(self: &Rc<Self>) {
+        let gruppo = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        gruppo.set_margin_top(8);
+        gruppo.append(&titolo_voce(self.tr(Testo::Aggiornamenti)));
+        gruppo.append(&spiegazione(self.tr(Testo::AggiornamentiSpiegazioneQui)));
+        let libero = self.occupato.get().is_none();
+        let voci = self.voci.borrow().clone();
+        let da_aggiornare: Vec<_> = voci.iter().filter(|v| v.stato == Stato::DaAggiornare).cloned().collect();
+
+        let pulsanti = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let controlla = gtk::Button::with_label(self.tr(Testo::Controlla));
+        controlla.set_sensitive(libero);
+        let s = self.clone();
+        controlla.connect_clicked(move |_| s.lancia(None));
+        pulsanti.append(&controlla);
+        if !da_aggiornare.is_empty() {
+            let tutto = gtk::Button::with_label(self.tr(Testo::AggiornaTutto));
+            tutto.add_css_class("suggested-action");
+            tutto.set_sensitive(libero);
+            let s = self.clone();
+            let lista = da_aggiornare.clone();
+            tutto.connect_clicked(move |_| s.lancia(Some(lista.clone())));
+            pulsanti.append(&tutto);
+        }
+        if aggiorna::registro().exists() {
+            let mostra = gtk::Button::with_label(self.tr(Testo::MostraRegistro));
+            mostra.add_css_class("flat");
+            let f = self.finestra.clone();
+            mostra.connect_clicked(move |_| {
+                gtk::FileLauncher::new(Some(&gio::File::for_path(aggiorna::registro())))
+                    .launch(Some(&f), gio::Cancellable::NONE, |_| {});
+            });
+            pulsanti.append(&mostra);
+        }
+        if let Some(compila) = self.occupato.get() {
+            let giro = gtk::Spinner::new();
+            giro.start();
+            pulsanti.append(&giro);
+            pulsanti.append(&piccola(self.tr(if compila { Testo::Compilo } else { Testo::ControlloInCorso })));
+        }
+        gruppo.append(&pulsanti);
+
+        if voci.iter().any(|v| v.comando == "plancia" && v.stato == Stato::AppenaAggiornato) {
+            let avviso = spiegazione(self.tr(Testo::RiapriPlancia));
+            avviso.remove_css_class("dim-label");
+            avviso.add_css_class("success");
+            gruppo.append(&avviso);
+        }
+
+        for v in voci {
+            let fila = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+            let programma = Self::di_comando(&v.comando);
+            fila.append(&match programma {
+                Some(p) => icona(p, 24),
+                None => {
+                    let i = gtk::Image::from_icon_name("application-x-executable");
+                    i.set_pixel_size(24);
+                    i
+                }
+            });
+            let testi = gtk::Box::new(gtk::Orientation::Vertical, 0);
+            testi.set_hexpand(true);
+            let nome = gtk::Label::new(Some(programma.map_or(v.comando.as_str(), |p| p.nome)));
+            nome.set_xalign(0.0);
+            testi.append(&nome);
+            let stato = self.tr(match v.stato {
+                Stato::Aggiornato => Testo::Aggiornato,
+                Stato::DaAggiornare => Testo::Disponibile,
+                Stato::AppenaAggiornato => Testo::AppenaAggiornato,
+                Stato::Saltato => Testo::SaltatoModifiche,
+                Stato::Errore => Testo::NonRiuscito,
+            });
+            let mut riga = match v.stato {
+                Stato::DaAggiornare if !v.github.is_empty() && v.github != v.installata => {
+                    format!("{stato}: {} → {}", v.installata, v.github)
+                }
+                Stato::AppenaAggiornato => format!("{stato} · {}", v.installata),
+                _ => format!("{stato} · {}", v.installata),
+            };
+            if v.nuove > 0 && v.stato != Stato::AppenaAggiornato {
+                riga.push_str(&format!(" · {}", self.tr(Testo::NuoveModifiche).replace("{}", &v.nuove.to_string())));
+            }
+            let l = piccola(&riga);
+            l.set_xalign(0.0);
+            if v.stato == Stato::Errore {
+                l.add_css_class("error");
+            }
+            testi.append(&l);
+            fila.append(&testi);
+            if v.stato == Stato::DaAggiornare {
+                let b = gtk::Button::with_label(self.tr(Testo::Aggiorna));
+                b.set_valign(gtk::Align::Center);
+                b.set_sensitive(libero);
+                let s = self.clone();
+                b.connect_clicked(move |_| s.lancia(Some(vec![v.clone()])));
+                fila.append(&b);
+            }
+            gruppo.append(&fila);
+        }
+        self.pagina.append(&gruppo);
+    }
+
+    /// I tipi di file che il programma sa aprire (dal suo lanciatore): quali si aprono
+    /// già con lui e, per gli altri, «Associa le estensioni».
+    fn associazioni(self: &Rc<Self>, p: &Programma) {
+        let Some(app) = lanciatore(p) else { return };
+        let tipi: Vec<String> = app.supported_types().iter().map(|t| t.to_string()).collect();
+        if tipi.is_empty() {
+            return;
+        }
+        let gruppo = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        gruppo.append(&titolo_voce(self.tr(Testo::FileCheApre)));
+        let suo = app.id().map(|i| i.to_string());
+        let mut altrui = Vec::new();
+        for t in &tipi {
+            let ora = gio::AppInfo::default_for_type(t, false);
+            if ora.as_ref().and_then(|a| a.id()).map(|i| i.to_string()) != suo {
+                altrui.push((t.clone(), ora.map(|a| a.display_name().to_string())));
+            }
+        }
+        // Le estensioni, una volta sola anche se più tipi le condividono.
+        let mut tutte: Vec<String> = Vec::new();
+        for t in &tipi {
+            for e in estensioni(t) {
+                if !tutte.contains(&e) {
+                    tutte.push(e);
+                }
+            }
+        }
+        if !tutte.is_empty() {
+            let l = gtk::Label::new(Some(&tutte.join("  ")));
+            l.set_xalign(0.0);
+            l.set_wrap(true);
+            l.set_max_width_chars(60);
+            l.add_css_class("monospace");
+            gruppo.append(&l);
+        }
+        if altrui.is_empty() {
+            gruppo.append(&spiegazione(&self.tr(Testo::TuttiAssociati).replace("{}", p.nome)));
+        } else {
+            // Più nomi dello stesso tipo (application/x-cbz e vnd.comicbook+zip) fanno una riga sola.
+            let mut viste: Vec<String> = Vec::new();
+            for (t, chi) in &altrui {
+                let descrizione = gio::content_type_get_description(t).to_string();
+                if viste.contains(&descrizione) {
+                    continue;
+                }
+                viste.push(descrizione.clone());
+                let ora = match chi {
+                    Some(nome) => self.tr(Testo::ApreConAltro).replace("{}", nome),
+                    None => self.tr(Testo::NessunProgramma).to_string(),
+                };
+                let e: Vec<String> = altrui
+                    .iter()
+                    .filter(|(a, _)| gio::content_type_get_description(a) == descrizione)
+                    .flat_map(|(a, _)| estensioni(a))
+                    .fold(Vec::new(), |mut v, x| {
+                        if !v.contains(&x) {
+                            v.push(x);
+                        }
+                        v
+                    });
+                let e = if e.is_empty() { String::new() } else { format!(" ({})", e.join(" ")) };
+                let l = spiegazione(&format!("{descrizione}{e}: {ora}"));
+                l.remove_css_class("dim-label");
+                l.add_css_class("warning");
+                gruppo.append(&l);
+            }
+            let associa = gtk::Button::with_label(self.tr(Testo::AssociaEstensioni));
+            associa.set_halign(gtk::Align::Start);
+            associa.add_css_class("suggested-action");
+            associa.set_margin_top(4);
+            let s = self.clone();
+            associa.connect_clicked(move |_| {
+                for t in &tipi {
+                    if let Err(e) = app.set_as_default_for_type(t) {
+                        gtk::AlertDialog::builder()
+                            .message(s.tr(Testo::NonSalvato))
+                            .detail(format!("{t}\n{e}"))
+                            .build()
+                            .show(Some(&s.finestra));
+                        break;
+                    }
+                }
+                s.disegna();
+            });
+            gruppo.append(&associa);
+            gruppo.append(&spiegazione(&self.tr(Testo::AssociaSpiegazione).replace("{}", p.nome)));
+        }
+        self.pagina.append(&gruppo);
+    }
+
     /// Passa alla pagina `n` (per le scorciatoie Ctrl+1…).
     fn vai(&self, n: usize) {
         if let Some(riga) = self.lista.row_at_index(n as i32) {
@@ -462,6 +735,8 @@ impl Pannello {
 
         if !installato {
             self.pagina.append(&spiegazione(self.tr(Testo::NonInstallatoQui)));
+        } else if !p.comune() {
+            self.associazioni(p);
         }
         if bloccato && !p.voci.is_empty() {
             let avviso = gtk::Label::new(Some(&self.tr(Testo::Aperto).replace("{}", p.nome)));
@@ -613,6 +888,10 @@ impl Pannello {
             self.pagina.append(&gruppo);
         }
 
+        if p.comune() {
+            self.aggiornamenti();
+        }
+
         // In fondo: dove sta il file.
         if ini.percorso().exists() {
             let fila = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -700,6 +979,8 @@ fn costruisci(app: &gtk::Application) {
         scelto: Cell::new(0),
         aperto: Cell::new(false),
         segreti: RefCell::new(Vec::new()),
+        voci: RefCell::new(Vec::new()),
+        occupato: Cell::new(None),
     });
 
     let s = pannello.clone();
@@ -749,7 +1030,22 @@ fn costruisci(app: &gtk::Application) {
 }
 
 pub fn avvia() -> glib::ExitCode {
+    // `--pagina retino`: l'ingranaggio dei programmi apre la Plancia alla loro pagina.
+    // GTK non conosce l'opzione: la si legge qui e a GTK si passa solo il nome.
+    let argomenti: Vec<String> = std::env::args().collect();
+    let pagina = argomenti.iter().position(|a| a == "--pagina").and_then(|i| argomenti.get(i + 1).cloned());
     let app = gtk::Application::builder().application_id(APP_ID).build();
-    app.connect_activate(costruisci);
-    app.run()
+    app.connect_activate(move |app| {
+        if let Some(f) = app.active_window() {
+            f.present();
+            return;
+        }
+        costruisci(app);
+        if let Some(n) = pagina.as_deref().and_then(|c| PROGRAMMI.iter().position(|p| p.cartella == c))
+            && let Some(f) = app.active_window()
+        {
+            let _ = f.activate_action("win.vai", Some(&(n as i32).to_variant()));
+        }
+    });
+    app.run_with_args(&argomenti[..1.min(argomenti.len())])
 }

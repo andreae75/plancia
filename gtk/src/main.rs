@@ -3,6 +3,8 @@
 //! aprirlo. Cosa mostrare sta in `plancia-nucleo`; leggere e scrivere i file in `rustbox`.
 
 #[cfg(target_os = "linux")]
+mod aggiorna;
+#[cfg(target_os = "linux")]
 mod finestra;
 
 #[cfg(target_os = "linux")]
