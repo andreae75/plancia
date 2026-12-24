@@ -225,7 +225,17 @@ testi! {
         "A compilar: pode demorar alguns minutos. Não feche a Plancia.",
     ],
     Aggiornato => ["Aggiornato", "Up to date", "Aktuell", "Al día", "À jour", "Atualizado"],
-    Disponibile => ["Novità", "New", "Neu", "Novedades", "Nouveautés", "Novidades"],
+    Disponibile => ["Versione nuova", "New version", "Neue Version", "Versión nueva", "Nouvelle version", "Versão nova"],
+    TuttoAggiornato => [
+        "Tutto aggiornato · controllato alle {}",
+        "Everything up to date · checked at {}",
+        "Alles aktuell · geprüft um {}",
+        "Todo al día · comprobado a las {}",
+        "Tout est à jour · vérifié à {}",
+        "Tudo atualizado · verificado às {}",
+    ],
+    DaAggiornareQuanti => ["Da aggiornare: {}", "To update: {}", "Zu aktualisieren: {}", "Por actualizar: {}", "À mettre à jour : {}", "Por atualizar: {}"],
+    ControllatoAlle => ["controllato alle {}", "checked at {}", "geprüft um {}", "comprobado a las {}", "vérifié à {}", "verificado às {}"],
     NuoveModifiche => [
         "{} modifiche nuove",
         "{} new changes",

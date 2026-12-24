@@ -33,6 +33,10 @@ struct Pannello {
     voci: RefCell<Vec<aggiorna::Voce>>,
     /// Si sta controllando (`Some(false)`) o compilando (`Some(true)`).
     occupato: Cell<Option<bool>>,
+    /// Quando si è controllato l'ultima volta.
+    controllato: RefCell<Option<glib::DateTime>>,
+    /// Il pallino «versione nuova» di ogni riga della barra laterale.
+    segni: Vec<gtk::Label>,
 }
 
 /// La lingua della Plancia: `PLANCIA_LINGUA` per provarne una al volo, poi quella comune
@@ -452,19 +456,40 @@ impl Pannello {
         }
     }
 
-    /// Il programma di Rustbox con questo comando, per nome e icona.
+    /// Il programma di Rustbox con questo comando, per nome e icona. La Plancia sta
+    /// nella pagina di Rustbox.
     fn di_comando(comando: &str) -> Option<&'static Programma> {
-        PROGRAMMI.iter().find(|p| !p.comune() && self::comando(p) == comando)
+        PROGRAMMI
+            .iter()
+            .find(|p| if comando == "plancia" { p.comune() } else { !p.comune() && self::comando(p) == comando })
     }
 
-    /// Avvia un controllo (`None`) o un aggiornamento (`Some`: quelli da aggiornare) su un
-    /// altro thread; alla fine si ridisegna la pagina, se è ancora quella di Rustbox.
+    fn nome_di(v: &aggiorna::Voce) -> &str {
+        match v.comando.as_str() {
+            "plancia" => "Plancia",
+            c => Self::di_comando(c).map_or(c, |p| p.nome),
+        }
+    }
+
+    /// Il programma ha bisogno di un'occhiata: una versione nuova, un errore, un salto.
+    fn da_guardare(v: &aggiorna::Voce) -> bool {
+        v.stato != Stato::Aggiornato
+    }
+
+    /// L'aggiornamento che riguarda il programma `p`, se c'è.
+    fn voce_di(&self, p: &Programma) -> Option<aggiorna::Voce> {
+        let cmd = if p.comune() { "plancia".to_string() } else { comando(p) };
+        self.voci.borrow().iter().find(|v| v.comando == cmd).cloned()
+    }
+
+    /// Avvia un controllo (`None`) o un aggiornamento (`Some`) su un altro thread; alla fine
+    /// aggiorna i segni nella barra e ridisegna la pagina, se la riguarda.
     fn lancia(self: &Rc<Self>, da_aggiornare: Option<Vec<aggiorna::Voce>>) {
         if self.occupato.get().is_some() {
             return;
         }
         self.occupato.set(Some(da_aggiornare.is_some()));
-        if self.programma().comune() {
+        if self.programma().comune() || da_aggiornare.is_some() {
             self.disegna();
         }
         let s = self.clone();
@@ -484,111 +509,177 @@ impl Pannello {
                 }
             }
             s.occupato.set(None);
-            if s.programma().comune() {
+            s.controllato.replace(glib::DateTime::now_local().ok());
+            s.segna();
+            let p = s.programma();
+            if p.comune() || s.voce_di(p).is_some_and(|v| Self::da_guardare(&v)) {
                 s.disegna();
             }
         });
     }
 
-    /// Nella pagina di Rustbox: «Controlla», «Aggiorna tutto» e un programma per riga.
-    fn aggiornamenti(self: &Rc<Self>) {
-        let gruppo = gtk::Box::new(gtk::Orientation::Vertical, 6);
-        gruppo.set_margin_top(8);
-        gruppo.append(&titolo_voce(self.tr(Testo::Aggiornamenti)));
-        gruppo.append(&spiegazione(self.tr(Testo::AggiornamentiSpiegazioneQui)));
-        let libero = self.occupato.get().is_none();
-        let voci = self.voci.borrow().clone();
-        let da_aggiornare: Vec<_> = voci.iter().filter(|v| v.stato == Stato::DaAggiornare).cloned().collect();
-
-        let pulsanti = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        let controlla = gtk::Button::with_label(self.tr(Testo::Controlla));
-        controlla.set_sensitive(libero);
-        let s = self.clone();
-        controlla.connect_clicked(move |_| s.lancia(None));
-        pulsanti.append(&controlla);
-        if !da_aggiornare.is_empty() {
-            let tutto = gtk::Button::with_label(self.tr(Testo::AggiornaTutto));
-            tutto.add_css_class("suggested-action");
-            tutto.set_sensitive(libero);
-            let s = self.clone();
-            let lista = da_aggiornare.clone();
-            tutto.connect_clicked(move |_| s.lancia(Some(lista.clone())));
-            pulsanti.append(&tutto);
-        }
-        if aggiorna::registro().exists() {
-            let mostra = gtk::Button::with_label(self.tr(Testo::MostraRegistro));
-            mostra.add_css_class("flat");
-            let f = self.finestra.clone();
-            mostra.connect_clicked(move |_| {
-                gtk::FileLauncher::new(Some(&gio::File::for_path(aggiorna::registro())))
-                    .launch(Some(&f), gio::Cancellable::NONE, |_| {});
+    /// Il pallino nella barra laterale accanto a chi ha una versione nuova.
+    fn segna(&self) {
+        let voci = self.voci.borrow();
+        for (i, p) in PROGRAMMI.iter().enumerate() {
+            let nuovo = voci.iter().any(|v| {
+                v.stato == Stato::DaAggiornare && Self::di_comando(&v.comando).is_some_and(|q| std::ptr::eq(q, p))
             });
-            pulsanti.append(&mostra);
+            if let Some(l) = self.segni.get(i) {
+                l.set_visible(nuovo);
+            }
         }
-        if let Some(compila) = self.occupato.get() {
-            let giro = gtk::Spinner::new();
-            giro.start();
-            pulsanti.append(&giro);
-            pulsanti.append(&piccola(self.tr(if compila { Testo::Compilo } else { Testo::ControlloInCorso })));
-        }
-        gruppo.append(&pulsanti);
+    }
 
-        if voci.iter().any(|v| v.comando == "plancia" && v.stato == Stato::AppenaAggiornato) {
-            let avviso = spiegazione(self.tr(Testo::RiapriPlancia));
-            avviso.remove_css_class("dim-label");
-            avviso.add_css_class("success");
-            gruppo.append(&avviso);
-        }
-
-        for v in voci {
-            let fila = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-            let programma = Self::di_comando(&v.comando);
-            fila.append(&match programma {
-                Some(p) => icona(p, 24),
+    /// Una riga con l'icona, il nome, cosa succede e, se serve, «Aggiorna».
+    fn riga_aggiornamento(self: &Rc<Self>, v: &aggiorna::Voce, con_nome: bool) -> gtk::Box {
+        let fila = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        if con_nome {
+            fila.append(&match Self::di_comando(&v.comando) {
+                Some(p) => icona(p, 32),
                 None => {
                     let i = gtk::Image::from_icon_name("application-x-executable");
-                    i.set_pixel_size(24);
+                    i.set_pixel_size(32);
                     i
                 }
             });
-            let testi = gtk::Box::new(gtk::Orientation::Vertical, 0);
-            testi.set_hexpand(true);
-            let nome = gtk::Label::new(Some(programma.map_or(v.comando.as_str(), |p| p.nome)));
+        }
+        let testi = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        testi.set_hexpand(true);
+        testi.set_valign(gtk::Align::Center);
+        if con_nome {
+            let nome = gtk::Label::new(Some(Self::nome_di(v)));
             nome.set_xalign(0.0);
             testi.append(&nome);
-            let stato = self.tr(match v.stato {
-                Stato::Aggiornato => Testo::Aggiornato,
-                Stato::DaAggiornare => Testo::Disponibile,
-                Stato::AppenaAggiornato => Testo::AppenaAggiornato,
-                Stato::Saltato => Testo::SaltatoModifiche,
-                Stato::Errore => Testo::NonRiuscito,
+        }
+        let stato = self.tr(match v.stato {
+            Stato::Aggiornato => Testo::Aggiornato,
+            Stato::DaAggiornare => Testo::Disponibile,
+            Stato::AppenaAggiornato => Testo::AppenaAggiornato,
+            Stato::Saltato => Testo::SaltatoModifiche,
+            Stato::Errore => Testo::NonRiuscito,
+        });
+        let mut riga = match v.stato {
+            Stato::DaAggiornare if !v.github.is_empty() && v.github != v.installata => {
+                format!("{stato}: {} → {}", v.installata, v.github)
+            }
+            Stato::DaAggiornare => stato.to_string(),
+            _ => format!("{stato} · {}", v.installata),
+        };
+        if v.nuove > 0 && v.stato == Stato::DaAggiornare {
+            riga.push_str(&format!(" · {}", self.tr(Testo::NuoveModifiche).replace("{}", &v.nuove.to_string())));
+        }
+        let l = if con_nome { piccola(&riga) } else { gtk::Label::new(Some(&riga)) };
+        l.set_xalign(0.0);
+        l.set_wrap(true);
+        match v.stato {
+            Stato::Errore => l.add_css_class("error"),
+            Stato::AppenaAggiornato => l.add_css_class("success"),
+            _ => {}
+        }
+        testi.append(&l);
+        if v.stato == Stato::AppenaAggiornato && v.comando == "plancia" {
+            testi.append(&spiegazione(self.tr(Testo::RiapriPlancia)));
+        }
+        fila.append(&testi);
+        if v.stato == Stato::DaAggiornare {
+            let b = gtk::Button::with_label(self.tr(Testo::Aggiorna));
+            b.set_valign(gtk::Align::Center);
+            b.set_sensitive(self.occupato.get().is_none());
+            let (s, v) = (self.clone(), v.clone());
+            b.connect_clicked(move |_| s.lancia(Some(vec![v.clone()])));
+            fila.append(&b);
+        } else if v.stato == Stato::Errore {
+            let b = gtk::Button::with_label(self.tr(Testo::MostraRegistro));
+            b.add_css_class("flat");
+            b.set_valign(gtk::Align::Center);
+            let f = self.finestra.clone();
+            b.connect_clicked(move |_| {
+                gtk::FileLauncher::new(Some(&gio::File::for_path(aggiorna::registro())))
+                    .launch(Some(&f), gio::Cancellable::NONE, |_| {});
             });
-            let mut riga = match v.stato {
-                Stato::DaAggiornare if !v.github.is_empty() && v.github != v.installata => {
-                    format!("{stato}: {} → {}", v.installata, v.github)
-                }
-                Stato::AppenaAggiornato => format!("{stato} · {}", v.installata),
-                _ => format!("{stato} · {}", v.installata),
-            };
-            if v.nuove > 0 && v.stato != Stato::AppenaAggiornato {
-                riga.push_str(&format!(" · {}", self.tr(Testo::NuoveModifiche).replace("{}", &v.nuove.to_string())));
+            fila.append(&b);
+        }
+        fila
+    }
+
+    /// Nella pagina di un programma: la riga del suo aggiornamento, se ce n'è uno.
+    fn aggiornamento_del_programma(self: &Rc<Self>, p: &Programma) {
+        let Some(v) = self.voce_di(p).filter(|v| Self::da_guardare(v)) else { return };
+        let riquadro = gtk::Frame::new(None);
+        let fila = self.riga_aggiornamento(&v, false);
+        fila.set_margin_top(8);
+        fila.set_margin_bottom(8);
+        fila.set_margin_start(12);
+        fila.set_margin_end(8);
+        riquadro.set_child(Some(&fila));
+        self.pagina.append(&riquadro);
+    }
+
+    /// Nella pagina di Rustbox: lo stato degli aggiornamenti e chi ha bisogno di qualcosa.
+    fn aggiornamenti(self: &Rc<Self>) {
+        let gruppo = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        gruppo.set_margin_top(8);
+        let testa = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let titolo = titolo_voce(self.tr(Testo::Aggiornamenti));
+        titolo.set_hexpand(true);
+        testa.append(&titolo);
+        let occupato = self.occupato.get();
+        if occupato.is_some() {
+            let giro = gtk::Spinner::new();
+            giro.start();
+            testa.append(&giro);
+        }
+        let controlla = gtk::Button::from_icon_name("view-refresh-symbolic");
+        controlla.add_css_class("flat");
+        controlla.set_tooltip_text(Some(self.tr(Testo::Controlla)));
+        controlla.set_sensitive(occupato.is_none());
+        let s = self.clone();
+        controlla.connect_clicked(move |_| s.lancia(None));
+        testa.append(&controlla);
+        gruppo.append(&testa);
+
+        let voci: Vec<_> = self.voci.borrow().iter().filter(|v| Self::da_guardare(v)).cloned().collect();
+        let quanti = voci.iter().filter(|v| v.stato == Stato::DaAggiornare).count();
+        let ora = self.controllato.borrow().as_ref().and_then(|d| d.format("%H:%M").ok()).map(|o| o.to_string());
+        let riassunto = match (occupato, &ora) {
+            (Some(true), _) => self.tr(Testo::Compilo).to_string(),
+            (Some(false), _) => self.tr(Testo::ControlloInCorso).to_string(),
+            (None, None) => self.tr(Testo::AggiornamentiSpiegazioneQui).to_string(),
+            (None, Some(ora)) if quanti == 0 && voci.is_empty() => {
+                self.tr(Testo::TuttoAggiornato).replace("{}", ora)
             }
-            let l = piccola(&riga);
-            l.set_xalign(0.0);
-            if v.stato == Stato::Errore {
-                l.add_css_class("error");
+            (None, Some(ora)) => format!(
+                "{} · {}",
+                self.tr(Testo::DaAggiornareQuanti).replace("{}", &quanti.to_string()),
+                self.tr(Testo::ControllatoAlle).replace("{}", ora)
+            ),
+        };
+        gruppo.append(&spiegazione(&riassunto));
+
+        if !voci.is_empty() {
+            let elenco = gtk::ListBox::new();
+            elenco.set_selection_mode(gtk::SelectionMode::None);
+            elenco.add_css_class("rich-list");
+            for v in &voci {
+                let fila = self.riga_aggiornamento(v, true);
+                fila.set_margin_top(4);
+                fila.set_margin_bottom(4);
+                elenco.append(&fila);
             }
-            testi.append(&l);
-            fila.append(&testi);
-            if v.stato == Stato::DaAggiornare {
-                let b = gtk::Button::with_label(self.tr(Testo::Aggiorna));
-                b.set_valign(gtk::Align::Center);
-                b.set_sensitive(libero);
-                let s = self.clone();
-                b.connect_clicked(move |_| s.lancia(Some(vec![v.clone()])));
-                fila.append(&b);
-            }
-            gruppo.append(&fila);
+            let riquadro = gtk::Frame::new(None);
+            riquadro.set_child(Some(&elenco));
+            gruppo.append(&riquadro);
+        }
+        if quanti > 1 {
+            let tutto = gtk::Button::with_label(self.tr(Testo::AggiornaTutto));
+            tutto.add_css_class("suggested-action");
+            tutto.set_halign(gtk::Align::End);
+            tutto.set_sensitive(occupato.is_none());
+            let s = self.clone();
+            let lista: Vec<_> = voci.into_iter().filter(|v| v.stato == Stato::DaAggiornare).collect();
+            tutto.connect_clicked(move |_| s.lancia(Some(lista.clone())));
+            gruppo.append(&tutto);
         }
         self.pagina.append(&gruppo);
     }
@@ -732,6 +823,9 @@ impl Pannello {
             testa.append(&apri);
         }
         self.pagina.append(&testa);
+        if !p.comune() {
+            self.aggiornamento_del_programma(p);
+        }
 
         if !installato {
             self.pagina.append(&spiegazione(self.tr(Testo::NonInstallatoQui)));
@@ -913,10 +1007,16 @@ impl Pannello {
 
 fn costruisci(app: &gtk::Application) {
     let lingua = lingua_iniziale();
+    if let Some(schermo) = gtk::gdk::Display::default() {
+        let css = gtk::CssProvider::new();
+        css.load_from_string(".plancia-nuovo { color: #3584e4; }");
+        gtk::style_context_add_provider_for_display(&schermo, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+    }
 
     // La barra laterale.
     let lista = gtk::ListBox::new();
     lista.add_css_class("navigation-sidebar");
+    let mut segni = Vec::new();
     for p in PROGRAMMI {
         let riga = gtk::Box::new(gtk::Orientation::Horizontal, 10);
         riga.set_margin_top(4);
@@ -927,6 +1027,16 @@ fn costruisci(app: &gtk::Application) {
         if let Some(v) = versione(p) {
             riga.append(&piccola(&v));
         }
+        // Acceso quando c'è una versione nuova.
+        let segno = gtk::Label::new(Some("●"));
+        segno.add_css_class("plancia-nuovo");
+        segno.add_css_class("caption");
+        segno.set_hexpand(true);
+        segno.set_halign(gtk::Align::End);
+        segno.set_tooltip_text(Some(t(Testo::Disponibile, lingua)));
+        segno.set_visible(false);
+        riga.append(&segno);
+        segni.push(segno);
         lista.append(&riga);
     }
     let barra = gtk::ScrolledWindow::new();
@@ -981,6 +1091,8 @@ fn costruisci(app: &gtk::Application) {
         segreti: RefCell::new(Vec::new()),
         voci: RefCell::new(Vec::new()),
         occupato: Cell::new(None),
+        controllato: RefCell::new(None),
+        segni,
     });
 
     let s = pannello.clone();
@@ -1026,6 +1138,8 @@ fn costruisci(app: &gtk::Application) {
     });
 
     pannello.vai(0);
+    // Il controllo degli aggiornamenti parte da solo, in sottofondo.
+    pannello.lancia(None);
     finestra.present();
 }
 
