@@ -17,10 +17,24 @@ quello scelto e il pulsante **Apri**, che lo avvia.
   il programma riscrive il file con le sue. La Plancia se ne accorge da sola e sblocca la
   pagina quando il programma si chiude.
 - In cima c'è la pagina **Rustbox**, con le impostazioni comuni a tutti: per ora la lingua.
-  Si sceglie lì una volta sola, e ogni programma la usa al posto di quella del Mac.
+  Si sceglie lì una volta sola, e ogni programma la usa al posto di quella del sistema.
+- Sempre nella pagina **Rustbox** ci sono gli **Aggiornamenti**. Su Linux il controllo parte da
+  solo all'apertura: per ogni programma installato con `cargo install` la Plancia ritrova nel
+  registro la cartella dei sorgenti e chiede a GitHub se il ramo che segue ha novità. Compaiono
+  solo i programmi che chiedono qualcosa (versione nuova, errore, sorgenti con modifiche non
+  registrate, che si saltano); chi ha una versione nuova ha anche un pallino blu nella barra
+  laterale e la riga **Aggiorna** nella sua pagina. Aggiornare vuol dire `git pull` e
+  reinstallare come la prima volta (`installa.sh`, se c'è); quello che succede finisce in
+  `~/.cache/plancia/aggiorna.log`. Su Windows lo fa lo script `aggiorna-rustbox.ps1`, se sta
+  nella cartella della Plancia.
+- Su Linux la pagina di ogni programma che apre file elenca le sue estensioni (`.cbz .cbr`,
+  `.pdf`…) e dice quali si aprono con un altro programma; **Associa le estensioni** lo rende
+  il programma predefinito per quei file, nel gestore dei file e ovunque.
 - ⌘ più il numero della pagina (Ctrl+1, Ctrl+2… su Linux) passa da una pagina all'altra,
   ⌘O (Ctrl+O) apre il programma scelto.
 - **Mostra il file** apre il file delle impostazioni nel Finder (su Linux nel gestore dei file).
+- `--pagina <programma>` apre la Plancia alla pagina di un programma: lo usa l'ingranaggio
+  dei programmi (`plancia --pagina retino`).
 - Su Linux, accanto al nome di ogni programma c'è in piccolo la versione installata, letta
   dal registro di `cargo install` (`~/.local/.crates.toml` o `~/.cargo/.crates.toml`;
   Ferry la dice lui con `ferry --version`).
@@ -33,10 +47,11 @@ quello scelto e il pulsante **Apri**, che lo avvia.
 |---|---|
 | **Rustbox** | la lingua comune a tutti |
 | **Pescatore** | cartella dei download, formato, finestra in primo piano, cookie di E-Hentai |
-| **Retino** | niente per ora: solo Apri |
+| **Retino** | riprendi dalla pagina lasciata (Mac e Windows); su Linux le estensioni dei fumetti |
 | **Rustabile** | trascina e suona, riprendi da dove eri, casuale, ripeti |
 | **Ferry** | niente per ora: solo Apri |
-| **Portolano** | niente per ora: solo Apri |
+| **Portolano** | formato della pagina (A4, Letter, A5) |
+| **Cannocchiale** | su Linux le estensioni dei PDF; su Windows solo una copia aperta |
 | **Rusttop** | velocità di aggiornamento (alta, normale, bassa, in pausa) |
 | **Stiva** | riquadro dei documenti nuovi, blocco; per ogni riquadro colore, trasparenza, icone, cartella mostrata, regole e ricerca del riquadro intelligente (solo Linux; si cambia anche con Stiva aperta) |
 
@@ -44,7 +59,7 @@ quello scelto e il pulsante **Apri**, che lo avvia.
 
 - `nucleo/`: quali programmi ci sono, quali impostazioni hanno, i testi nelle sei lingue.
 - `macos/`: la finestra per Mac, AppKit nativo con le crate `objc2`.
-- `gtk/`: la finestra per Linux, GTK4. Il programma da aprire lo cerca tra i comandi (`rustabile`, `ferry`…) e sa se è già aperto guardando i processi.
+- `gtk/`: la finestra per Linux, GTK4. Il programma da aprire lo cerca tra i comandi (`rustabile`, `ferry`…) e sa se è già aperto guardando i processi; gli aggiornamenti stanno in `gtk/src/aggiorna.rs`.
 - `winui/`: la finestra per Windows, WinUI 3 con `windows-reactor`. Le stesse pagine del
   Mac, più «Solo una copia aperta» (comune e per Retino e Portolano), i programmi
   predefiniti di Windows e la cartella dei programmi. I programmi aprono Plancia con
@@ -64,9 +79,9 @@ Su Linux (GTK4), per installarla per l'utente in `~/.local` (niente sudo):
 ./installa.sh
 ```
 
-Lo script usa `cargo install`, così la versione resta registrata; mette anche il
-lanciatore, l'icona della Plancia e quelle dei programmi che su Linux non ne installano
-una propria.
+Lo script usa `cargo install`, così la versione resta registrata (e gli aggiornamenti
+sanno da dove viene); mette anche il lanciatore, l'icona della Plancia e quelle dei
+programmi che su Linux non ne installano una propria.
 
 Su Windows `cargo build --release -p plancia-winui` produce un solo `Plancia.exe`, da mettere
 nella stessa cartella degli altri programmi (per esempio `C:\Bin\Rustbox`): l'ingranaggio
