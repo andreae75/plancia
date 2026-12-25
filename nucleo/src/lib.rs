@@ -58,6 +58,52 @@ fn espandi(percorso: &str) -> String {
     }
 }
 
+/// I gruppi della barra laterale. Per aggiungerne uno: una variante qui, il suo posto in
+/// `CATEGORIE`, il suo nome in `testi.rs`. Finché non ha programmi non si vede.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Categoria {
+    Utilita,
+    Svago,
+}
+
+/// Le categorie, nell'ordine in cui si vedono.
+pub const CATEGORIE: &[Categoria] = &[Categoria::Utilita, Categoria::Svago];
+
+impl Categoria {
+    pub fn nome(self) -> Testo {
+        match self {
+            Categoria::Utilita => Testo::CategoriaUtilita,
+            Categoria::Svago => Testo::CategoriaSvago,
+        }
+    }
+}
+
+/// Una riga della barra laterale.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Riga {
+    /// Il titolo di un gruppo, che non si può scegliere.
+    Titolo(Categoria),
+    /// Una pagina: la sua posizione in `PROGRAMMI`.
+    Pagina(usize),
+}
+
+/// La barra laterale: prima le pagine senza categoria (Rustbox), poi ogni categoria che ha
+/// dei programmi, con il suo titolo.
+pub fn righe() -> Vec<Riga> {
+    let di = |c: Option<Categoria>| {
+        (0..PROGRAMMI.len()).filter(move |n| PROGRAMMI[*n].categoria == c).map(Riga::Pagina)
+    };
+    let mut righe: Vec<Riga> = di(None).collect();
+    for c in CATEGORIE {
+        let mut pagine = di(Some(*c)).peekable();
+        if pagine.peek().is_some() {
+            righe.push(Riga::Titolo(*c));
+            righe.extend(pagine);
+        }
+    }
+    righe
+}
+
 /// Un programma di Rustbox.
 pub struct Programma {
     /// Il nome dell'app (`Rustabile.app`).
@@ -67,6 +113,8 @@ pub struct Programma {
     /// La cartella delle sue impostazioni e il gruppo nel file.
     pub cartella: &'static str,
     pub gruppo: &'static str,
+    /// Dove sta nella barra laterale; `None` solo per la pagina comune.
+    pub categoria: Option<Categoria>,
     pub descrizione: Testo,
     pub voci: &'static [Voce],
 }
@@ -144,7 +192,8 @@ const LINGUE: &[(&str, Testo)] = &[
     ("pt", Testo::Portoghese),
 ];
 
-/// Le pagine della barra laterale: prima quella comune, poi i programmi della raccolta.
+/// Le pagine: prima quella comune, poi i programmi della raccolta. L'ordine in cui si
+/// vedono, divise per categoria, lo dà `righe`.
 pub const PROGRAMMI: &[Programma] = &[
     // Le impostazioni che valgono per tutti; i programmi le leggono con `rustbox`.
     Programma {
@@ -152,6 +201,7 @@ pub const PROGRAMMI: &[Programma] = &[
         id: "",
         cartella: "rustbox",
         gruppo: "Rustbox",
+        categoria: None,
         descrizione: Testo::DescrizioneRustbox,
         voci: if cfg!(windows) {
             &[VOCE_LINGUA, UNA_COPIA_COMUNE] as &[Voce]
@@ -164,6 +214,7 @@ pub const PROGRAMMI: &[Programma] = &[
         id: "io.github.andreae75.pescatore",
         cartella: "pescatore",
         gruppo: "Pescatore",
+        categoria: Some(Categoria::Svago),
         descrizione: Testo::DescrizionePescatore,
         voci: &[
             Voce {
@@ -205,6 +256,7 @@ pub const PROGRAMMI: &[Programma] = &[
         id: "io.github.andreae75.retino",
         cartella: "retino",
         gruppo: "Retino",
+        categoria: Some(Categoria::Svago),
         descrizione: Testo::DescrizioneRetino,
         voci: if cfg!(windows) {
             &[RIPRENDI_FUMETTO, UNA_COPIA] as &[Voce]
@@ -217,6 +269,7 @@ pub const PROGRAMMI: &[Programma] = &[
         id: "io.github.andreae75.rustabile",
         cartella: "rustabile",
         gruppo: "Rustabile",
+        categoria: Some(Categoria::Svago),
         descrizione: Testo::DescrizioneRustabile,
         voci: &[
             Voce {
@@ -254,6 +307,7 @@ pub const PROGRAMMI: &[Programma] = &[
         id: "io.github.andreae75.ferry",
         cartella: "ferry",
         gruppo: "Ferry",
+        categoria: Some(Categoria::Utilita),
         descrizione: Testo::DescrizioneFerry,
         voci: &[],
     },
@@ -262,6 +316,7 @@ pub const PROGRAMMI: &[Programma] = &[
         id: "io.github.andreae75.portolano",
         cartella: "portolano",
         gruppo: "Portolano",
+        categoria: Some(Categoria::Utilita),
         descrizione: Testo::DescrizionePortolano,
         voci: if cfg!(windows) {
             &[FORMATO_PAGINA, UNA_COPIA] as &[Voce]
@@ -274,8 +329,67 @@ pub const PROGRAMMI: &[Programma] = &[
         id: "io.github.andreae75.cannocchiale",
         cartella: "cannocchiale",
         gruppo: "Cannocchiale",
+        categoria: Some(Categoria::Utilita),
         descrizione: Testo::DescrizioneCannocchiale,
         voci: if cfg!(windows) { &[UNA_COPIA] } else { &[] },
+    },
+    Programma {
+        nome: "Ambordo",
+        id: "io.github.andreae75.ambordo",
+        cartella: "ambordo",
+        gruppo: "Ambordo",
+        categoria: Some(Categoria::Svago),
+        descrizione: Testo::DescrizioneAmbordo,
+        voci: &[
+            Voce {
+                chiave: "per_foglio",
+                tipo: Tipo::Scelta(&[
+                    ("1", Testo::N1),
+                    ("2", Testo::N2),
+                    ("3", Testo::N3),
+                    ("4", Testo::N4),
+                    ("5", Testo::N5),
+                    ("6", Testo::N6),
+                    ("8", Testo::N8),
+                    ("10", Testo::N10),
+                    ("12", Testo::N12),
+                ]),
+                titolo: Testo::PerFoglio,
+                spiegazione: None,
+                predefinito: "6",
+            },
+            Voce {
+                chiave: "numeri",
+                tipo: Tipo::Scelta(&[
+                    ("serie", Testo::NumeriSerie),
+                    ("caso", Testo::NumeriCaso),
+                ]),
+                titolo: Testo::Numeri,
+                spiegazione: Some(Testo::NumeriSpiegazione),
+                predefinito: "serie",
+            },
+            Voce {
+                chiave: "spunte",
+                tipo: Tipo::Spunta,
+                titolo: Testo::Spunte,
+                spiegazione: Some(Testo::SpunteSpiegazione),
+                predefinito: "false",
+            },
+            Voce {
+                chiave: "apri",
+                tipo: Tipo::Spunta,
+                titolo: Testo::ApriPdf,
+                spiegazione: None,
+                predefinito: "true",
+            },
+            Voce {
+                chiave: "cartella",
+                tipo: Tipo::Cartella,
+                titolo: Testo::CartellaPdf,
+                spiegazione: Some(Testo::CartellaPdfSpiegazione),
+                predefinito: "",
+            },
+        ],
     },
 ];
 
@@ -310,6 +424,23 @@ mod prove {
         let lingue: Vec<_> =
             PROGRAMMI.iter().filter(|p| p.voci.iter().any(|v| v.chiave == "lingua")).map(|p| p.nome).collect();
         assert_eq!(lingue, ["Rustbox"]);
+    }
+
+    #[test]
+    fn la_barra_ha_ogni_pagina_una_volta() {
+        let righe = righe();
+        assert_eq!(righe[0], Riga::Pagina(0));
+        let mut pagine: Vec<usize> =
+            righe.iter().filter_map(|r| if let Riga::Pagina(n) = r { Some(*n) } else { None }).collect();
+        pagine.sort();
+        assert_eq!(pagine, (0..PROGRAMMI.len()).collect::<Vec<_>>());
+        // Solo la pagina comune è senza categoria, e nessun titolo resta vuoto.
+        assert!(PROGRAMMI.iter().all(|p| p.comune() == p.categoria.is_none()));
+        for (i, r) in righe.iter().enumerate() {
+            if let Riga::Titolo(_) = r {
+                assert!(matches!(righe.get(i + 1), Some(Riga::Pagina(_))));
+            }
+        }
     }
 
     #[test]

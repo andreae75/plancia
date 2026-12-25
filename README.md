@@ -1,8 +1,9 @@
 # Plancia
 
 Il pannello di controllo di **Rustbox**, una raccolta di programmini in Rust di cui fanno
-parte anche [Ferry](https://github.com/andreae75/ferry) (copia e sposta file) e
-[Rustabile](https://github.com/andreae75/rustabile) (musica).
+parte anche [Ferry](https://github.com/andreae75/ferry) (copia e sposta file),
+[Rustabile](https://github.com/andreae75/rustabile) (musica) e
+[Ambordo](https://github.com/andreae75/ambordo) (cartelle per la tombola).
 
 Raccoglie in una finestra sola le impostazioni dei programmi della raccolta, come
 Impostazioni di Sistema: a sinistra l'elenco dei programmi, a destra le impostazioni di
@@ -17,7 +18,8 @@ quello scelto e il pulsante **Apri**, che lo avvia.
   pagina quando il programma si chiude.
 - In cima c'è la pagina **Rustbox**, con le impostazioni comuni a tutti: per ora la lingua.
   Si sceglie lì una volta sola, e ogni programma la usa al posto di quella del Mac.
-- ⌘1…⌘6 passano da una pagina all'altra, ⌘O apre il programma scelto.
+- L'elenco è diviso in categorie (**Utilità** e **Svago**), scritte in `nucleo/src/lib.rs`.
+- ⌘1…⌘9 passano da una pagina all'altra, ⌘O apre il programma scelto.
 - **Mostra il file** apre il file delle impostazioni nel Finder.
 - Interfaccia in italiano, inglese, tedesco, spagnolo, francese e portoghese: segue la
   lingua comune di Rustbox (o quella del Mac). Per provarne una al volo: `PLANCIA_LINGUA=de` (su Windows `RUSTBOX_LINGUA=de`).

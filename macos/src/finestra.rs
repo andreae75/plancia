@@ -25,7 +25,7 @@ use objc2_foundation::{
     MainThreadMarker, NSEdgeInsets, NSIndexSet, NSInteger, NSNotification, NSPoint, NSRect, NSSize,
     NSTimer,
 };
-use plancia_nucleo::{Ini, Lingua, PROGRAMMI, Programma, Testo, Tipo, t};
+use plancia_nucleo::{Ini, Lingua, PROGRAMMI, Programma, Riga, Testo, Tipo, righe, t};
 use rustbox::mac::{self as rb, Barra, Voce, ns};
 
 const LARGA: f64 = 420.0;
@@ -96,16 +96,35 @@ define_class!(
     unsafe impl NSTableViewDataSource for Delegato {
         #[unsafe(method(numberOfRowsInTableView:))]
         fn quante(&self, _: &NSTableView) -> NSInteger {
-            PROGRAMMI.len() as NSInteger
+            righe().len() as NSInteger
         }
     }
 
     unsafe impl NSTableViewDelegate for Delegato {
         #[unsafe(method_id(tableView:viewForTableColumn:row:))]
         fn riga(&self, _: &NSTableView, _: Option<&NSTableColumn>, riga: NSInteger) -> Option<Retained<NSView>> {
-            PROGRAMMI
-                .get(riga as usize)
-                .map(|p| Retained::into_super(riga_della_barra(self.mtm(), p)))
+            righe().get(riga as usize).map(|r| {
+                Retained::into_super(match r {
+                    Riga::Titolo(c) => titolo_della_barra(self.mtm(), tr(c.nome())),
+                    Riga::Pagina(n) => riga_della_barra(self.mtm(), &PROGRAMMI[*n]),
+                })
+            })
+        }
+
+        // I titoli delle categorie: righe di gruppo, più basse e che non si scelgono.
+        #[unsafe(method(tableView:isGroupRow:))]
+        fn di_gruppo(&self, _: &NSTableView, riga: NSInteger) -> bool {
+            pagina_della_riga(riga).is_none()
+        }
+
+        #[unsafe(method(tableView:shouldSelectRow:))]
+        fn si_sceglie(&self, _: &NSTableView, riga: NSInteger) -> bool {
+            pagina_della_riga(riga).is_some()
+        }
+
+        #[unsafe(method(tableView:heightOfRow:))]
+        fn alta(&self, _: &NSTableView, riga: NSInteger) -> f64 {
+            if pagina_della_riga(riga).is_some() { 38.0 } else { 28.0 }
         }
 
         #[unsafe(method(tableViewSelectionDidChange:))]
@@ -113,9 +132,10 @@ define_class!(
             salva_segreti();
             let mtm = self.mtm();
             con(|s| {
-                let riga = s.tabella.selectedRow();
-                if riga >= 0 && riga as usize != s.scelto {
-                    s.scelto = riga as usize;
+                if let Some(n) = pagina_della_riga(s.tabella.selectedRow())
+                    && n != s.scelto
+                {
+                    s.scelto = n;
                     disegna_pagina(s, self, mtm);
                 }
             });
@@ -179,12 +199,14 @@ define_class!(
             }
         }
 
-        /// ⌘1…⌘6 dal menu Vista.
+        /// ⌘1…⌘9 dal menu Vista: arriva la posizione in `PROGRAMMI`.
         #[unsafe(method(vai:))]
         fn vai(&self, mittente: Option<&AnyObject>) {
-            let n = rb::etichetta_di(mittente);
-            if let Some(tabella) = con(|s| s.tabella.clone()) {
-                tabella.selectRowIndexes_byExtendingSelection(&NSIndexSet::indexSetWithIndex(n as usize), false);
+            let n = rb::etichetta_di(mittente) as usize;
+            if let Some(riga) = righe().iter().position(|r| *r == Riga::Pagina(n))
+                && let Some(tabella) = con(|s| s.tabella.clone())
+            {
+                tabella.selectRowIndexes_byExtendingSelection(&NSIndexSet::indexSetWithIndex(riga), false);
             }
         }
 
@@ -271,6 +293,23 @@ fn vista_icona(mtm: MainThreadMarker, p: &Programma, lato: f64) -> Retained<NSIm
     v.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
     rb::misura(&v, Some(lato), Some(lato));
     v
+}
+
+/// La pagina di una riga della barra; `None` per i titoli e per nessuna riga (-1).
+fn pagina_della_riga(riga: NSInteger) -> Option<usize> {
+    match righe().get(usize::try_from(riga).ok()?)? {
+        Riga::Pagina(n) => Some(*n),
+        Riga::Titolo(_) => None,
+    }
+}
+
+fn titolo_della_barra(mtm: MainThreadMarker, nome: &str) -> Retained<NSTableCellView> {
+    let cella = NSTableCellView::new(mtm);
+    let nome = rb::grassetto(mtm, nome, 11.0);
+    nome.setTextColor(Some(&NSColor::secondaryLabelColor()));
+    unsafe { cella.setTextField(Some(&nome)) };
+    rb::aggancia(&nome, &cella, NSEdgeInsets { top: 9.0, left: 4.0, bottom: 3.0, right: 4.0 });
+    cella
 }
 
 fn riga_della_barra(mtm: MainThreadMarker, p: &Programma) -> Retained<NSTableCellView> {
@@ -460,6 +499,7 @@ fn crea_finestra(d: &Delegato) {
     tabella.setHeaderView(None);
     tabella.setStyle(NSTableViewStyle::SourceList);
     tabella.setRowHeight(38.0);
+    tabella.setFloatsGroupRows(false);
     unsafe {
         tabella.setDataSource(Some(ProtocolObject::from_ref(d)));
         tabella.setDelegate(Some(ProtocolObject::from_ref(d)));
@@ -520,10 +560,15 @@ pub fn avvia(lingua: Lingua) {
             cartelle: Vec::new(),
         })
     });
-    let vai: Vec<Voce> = PROGRAMMI
-        .iter()
+    // Nell'ordine della barra; dopo la nona pagina i tasti sono finiti.
+    let vai: Vec<Voce> = righe()
+        .into_iter()
+        .filter_map(|r| if let Riga::Pagina(n) = r { Some(n) } else { None })
         .enumerate()
-        .map(|(i, p)| Voce::new(p.nome, sel!(vai:), &(i + 1).to_string()).etichetta(i as isize))
+        .map(|(i, n)| {
+            let tasto = if i < 9 { (i + 1).to_string() } else { String::new() };
+            Voce::new(PROGRAMMI[n].nome, sel!(vai:), &tasto).etichetta(n as isize)
+        })
         .collect();
     rb::avvia(mtm, ProtocolObject::from_ref(&*d), |app| {
         Barra::nuova(mtm, "Plancia", lingua, None)

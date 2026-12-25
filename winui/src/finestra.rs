@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use plancia_nucleo::{PROGRAMMI, Programma, Testo, Tipo, t};
+use plancia_nucleo::{Categoria, PROGRAMMI, Programma, Riga, Testo, Tipo, righe, t};
 use windows::Win32::Foundation::CloseHandle;
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
@@ -69,6 +69,7 @@ fn icona_di(p: &Programma) -> &'static [u8] {
         "cannocchiale" => include_bytes!("../icone/cannocchiale.png"),
         "ferry" => include_bytes!("../icone/ferry.png"),
         "rustabile" => include_bytes!("../icone/rustabile.png"),
+        "ambordo" => include_bytes!("../icone/ambordo.png"),
         _ => include_bytes!("../icone/plancia.png"),
     }
 }
@@ -350,6 +351,29 @@ impl Plancia {
             .into()
     }
 
+    /// Il titolo di una categoria nella barra, con una riga sopra. `windows-reactor` non ha
+    /// `NavigationViewItemHeader`: è una voce che non si può scegliere.
+    fn titolo(c: Categoria) -> View {
+        NavigationViewItem::new()
+            .selects_on_invoked(false)
+            .slot(
+                NavigationViewItemSlot::Content,
+                Border::new()
+                    .border_thickness(Thickness::new(0.0, 1.0, 0.0, 0.0))
+                    .border_brush(ThemeBrush::CardStroke)
+                    .margin(Thickness::new(-8.0, 6.0, 0.0, 0.0))
+                    .padding(Thickness::new(0.0, 8.0, 0.0, 2.0))
+                    .content(
+                        TextBlock::new()
+                            .text(t(c.nome(), l()))
+                            .font_size(12.0)
+                            .font_weight(FontWeight::SEMI_BOLD)
+                            .opacity(0.7),
+                    ),
+            )
+            .into()
+    }
+
     fn voce(n: usize, scelta: bool) -> View {
         let p = &PROGRAMMI[n];
         NavigationViewItem::new()
@@ -588,8 +612,12 @@ impl Component for Plancia {
                 .client_size(860.0, 600.0)
                 .backdrop(WindowBackdrop::Mica),
         );
-        let voci: Vec<(u64, View)> = (0..PROGRAMMI.len())
-            .map(|n| (n as u64, Self::voce(n, n == self.pagina)))
+        let voci: Vec<(u64, View)> = righe()
+            .into_iter()
+            .map(|r| match r {
+                Riga::Titolo(c) => (1000 + c as u64, Self::titolo(c)),
+                Riga::Pagina(n) => (n as u64, Self::voce(n, n == self.pagina)),
+            })
             .collect();
         let errore: View = match &self.errore {
             Some(e) => InfoBar::new()
