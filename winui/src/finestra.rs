@@ -65,6 +65,7 @@ fn icona_di(p: &Programma) -> &'static [u8] {
     match p.cartella {
         "pescatore" => include_bytes!("../icone/pescatore.png"),
         "retino" => include_bytes!("../icone/retino.png"),
+        "periscopio" => include_bytes!("../icone/periscopio.png"),
         "portolano" => include_bytes!("../icone/portolano.png"),
         "cannocchiale" => include_bytes!("../icone/cannocchiale.png"),
         "ferry" => include_bytes!("../icone/ferry.png"),

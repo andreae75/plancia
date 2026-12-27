@@ -391,6 +391,15 @@ pub const PROGRAMMI: &[Programma] = &[
             },
         ],
     },
+    Programma {
+        nome: "Periscopio",
+        id: "io.github.andreae75.periscopio",
+        cartella: "periscopio",
+        gruppo: "Periscopio",
+        categoria: Some(Categoria::Svago),
+        descrizione: Testo::DescrizionePeriscopio,
+        voci: if cfg!(windows) { &[UNA_COPIA] } else { &[] },
+    },
 ];
 
 #[cfg(test)]

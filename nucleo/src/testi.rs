@@ -235,6 +235,14 @@ testi! {
         "Celui proposé à l'enregistrement. Ambordo retient le dernier utilisé.",
         "A que é proposta ao guardar. O Ambordo lembra-se da última usada.",
     ],
+    DescrizionePeriscopio => [
+        "Guarda i video.",
+        "Plays videos.",
+        "Spielt Videos ab.",
+        "Reproduce vídeos.",
+        "Lit les vidéos.",
+        "Reproduz vídeos.",
+    ],
     DescrizionePortolano => [
         "Mostra i documenti Markdown impaginati come un libro.",
         "Shows Markdown documents laid out like a book.",
