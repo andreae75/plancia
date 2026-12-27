@@ -182,6 +182,21 @@ const FORMATO_PAGINA: Voce = Voce {
     predefinito: "a4",
 };
 
+/// Il volume con cui parte Periscopio.
+const VOLUME_AVVIO: Voce = Voce {
+    chiave: "volume",
+    tipo: Tipo::Scelta(&[
+        ("ultimo", Testo::ComeUltimaVolta),
+        ("100", Testo::Volume100),
+        ("75", Testo::Volume75),
+        ("50", Testo::Volume50),
+        ("25", Testo::Volume25),
+    ]),
+    titolo: Testo::VolumeAvvio,
+    spiegazione: None,
+    predefinito: "ultimo",
+};
+
 const LINGUE: &[(&str, Testo)] = &[
     ("auto", Testo::LinguaDelSistema),
     ("it", Testo::Italiano),
@@ -249,6 +264,8 @@ pub const PROGRAMMI: &[Programma] = &[
                 spiegazione: Some(Testo::CookieSpiegazione),
                 predefinito: "",
             },
+            #[cfg(windows)]
+            UNA_COPIA,
         ],
     },
     Programma {
@@ -398,7 +415,11 @@ pub const PROGRAMMI: &[Programma] = &[
         gruppo: "Periscopio",
         categoria: Some(Categoria::Svago),
         descrizione: Testo::DescrizionePeriscopio,
-        voci: if cfg!(windows) { &[UNA_COPIA] } else { &[] },
+        voci: if cfg!(windows) {
+            &[VOLUME_AVVIO, UNA_COPIA] as &[Voce]
+        } else {
+            &[VOLUME_AVVIO]
+        },
     },
 ];
 
