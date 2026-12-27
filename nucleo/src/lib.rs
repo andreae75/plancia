@@ -143,10 +143,11 @@ impl Programma {
         self.id.is_empty()
     }
 
-    /// Rilegge da solo le impostazioni mentre è aperto (Stiva, che è sempre aperta, e Kadarr):
+    /// Rilegge da solo le impostazioni mentre è aperto (Stiva, che è sempre aperta, e Kadarr;
+    /// su Linux anche Retino, che non riscrive il file e legge «riprendi» a ogni fumetto):
     /// la sua pagina si cambia anche allora.
     pub fn dal_vivo(&self) -> bool {
-        matches!(self.cartella, "stiva" | "kadarr")
+        matches!(self.cartella, "stiva" | "kadarr") || (cfg!(target_os = "linux") && self.cartella == "retino")
     }
 
     /// Il suo file delle impostazioni, letto adesso.
@@ -165,6 +166,11 @@ const SISTEMA: Testo = Testo::LinguaDelSistemaQui;
 const SPIEGA_COOKIE: Testo = Testo::CookieSpiegazione;
 #[cfg(not(target_os = "macos"))]
 const SPIEGA_COOKIE: Testo = Testo::CookieSpiegazioneQui;
+/// «Esplora file» su Windows, «gestore dei file» altrove.
+#[cfg(windows)]
+const SPIEGA_UNA_COPIA: Testo = Testo::UnaCopiaSpiegazione;
+#[cfg(not(windows))]
+const SPIEGA_UNA_COPIA: Testo = Testo::UnaCopiaSpiegazioneQui;
 
 const VOCE_LINGUA: Voce = Voce {
     chiave: "lingua",
@@ -179,7 +185,7 @@ const UNA_COPIA_COMUNE: Voce = Voce {
     chiave: "una_copia",
     tipo: Tipo::Spunta,
     titolo: Testo::UnaCopia,
-    spiegazione: Some(Testo::UnaCopiaSpiegazione),
+    spiegazione: Some(SPIEGA_UNA_COPIA),
     predefinito: "true",
 };
 
@@ -192,7 +198,7 @@ const UNA_COPIA: Voce = Voce {
         ("false", Testo::No),
     ]),
     titolo: Testo::UnaCopia,
-    spiegazione: Some(Testo::UnaCopiaSpiegazione),
+    spiegazione: Some(SPIEGA_UNA_COPIA),
     predefinito: "generale",
 };
 
@@ -289,13 +295,11 @@ pub const PROGRAMMI: &[Programma] = &[
         cartella: "retino",
         gruppo: "Retino",
         descrizione: Testo::DescrizioneRetino,
-        // Il Retino per GTK non riprende ancora dalla pagina lasciata.
-        voci: if cfg!(windows) {
-            &[RIPRENDI_FUMETTO, UNA_COPIA] as &[Voce]
-        } else if cfg!(target_os = "macos") {
-            &[RIPRENDI_FUMETTO]
+        // Il Retino per Mac non ha ancora la scelta «solo una copia aperta».
+        voci: if cfg!(target_os = "macos") {
+            &[RIPRENDI_FUMETTO] as &[Voce]
         } else {
-            &[]
+            &[RIPRENDI_FUMETTO, UNA_COPIA]
         },
     },
     Programma {

@@ -568,6 +568,14 @@ testi! {
         "Un fichier ouvert depuis l'Explorateur va dans la fenêtre déjà ouverte.",
         "Um ficheiro aberto no Explorador vai para a janela já aberta.",
     ],
+    UnaCopiaSpiegazioneQui => [
+        "Un file aperto dal gestore dei file va nella finestra già aperta.",
+        "A file opened from the file manager goes to the window already open.",
+        "Eine im Dateimanager geöffnete Datei landet im schon offenen Fenster.",
+        "Un archivo abierto desde el gestor de archivos va a la ventana ya abierta.",
+        "Un fichier ouvert depuis le gestionnaire de fichiers va dans la fenêtre déjà ouverte.",
+        "Um ficheiro aberto no gestor de ficheiros vai para a janela já aberta.",
+    ],
     ComeRustbox => [
         "Come in Rustbox",
         "As in Rustbox",
