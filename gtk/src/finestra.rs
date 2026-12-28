@@ -1142,7 +1142,7 @@ fn costruisci(app: &gtk::Application) {
         s.disegna();
     });
 
-    // Scorciatoie: Ctrl+1…Ctrl+6 passano da una pagina all'altra, Ctrl+O apre il programma.
+    // Scorciatoie: Ctrl+1…Ctrl+9 passano da una pagina all'altra, Ctrl+O apre il programma.
     let vai = gio::SimpleAction::new("vai", Some(glib::VariantTy::INT32));
     let s = pannello.clone();
     vai.connect_activate(move |_, v| {
@@ -1156,8 +1156,9 @@ fn costruisci(app: &gtk::Application) {
     apri.connect_activate(move |_, _| s.apri());
     finestra.add_action(&apri);
     app.set_accels_for_action("win.apri", &["<Control>o"]);
-    for i in 0..PROGRAMMI.len() {
-        app.set_accels_for_action(&format!("win.vai({i})"), &[&format!("<Control>{}", i + 1)]);
+    // Nell'ordine della barra, come sul Mac; dopo la nona pagina i tasti sono finiti.
+    for (i, n) in pannello.pagine.iter().flatten().take(9).enumerate() {
+        app.set_accels_for_action(&format!("win.vai({n})"), &[&format!("<Control>{}", i + 1)]);
     }
 
     // Se il programma della pagina si è aperto o chiuso, la si ridisegna.

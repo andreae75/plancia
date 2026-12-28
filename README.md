@@ -31,9 +31,11 @@ quello scelto e il pulsante **Apri**, che lo avvia.
 - Su Linux la pagina di ogni programma che apre file elenca le sue estensioni (`.cbz .cbr`,
   `.pdf`…) e dice quali si aprono con un altro programma; **Associa le estensioni** lo rende
   il programma predefinito per quei file, nel gestore dei file e ovunque.
-- L'elenco è diviso in categorie (**Utilità** e **Svago**), scritte in `nucleo/src/lib.rs`.
-- ⌘ più il numero della pagina (Ctrl+1, Ctrl+2… su Linux) passa da una pagina all'altra,
-  ⌘O (Ctrl+O) apre il programma scelto.
+- L'elenco è diviso in categorie (**Utilità** e **Svago**), scritte in `nucleo/src/lib.rs`, su
+  tutti e tre i sistemi. I programmi che esistono solo per Linux (Rusttop, Stiva) compaiono
+  solo nella Plancia per Linux.
+- ⌘1…⌘9 (Ctrl+1…Ctrl+9 su Linux) passano alle prime nove pagine, nell'ordine della barra
+  laterale; ⌘O (Ctrl+O) apre il programma scelto.
 - **Mostra il file** apre il file delle impostazioni nel Finder (su Linux nel gestore dei file).
 - `--pagina <programma>` apre la Plancia alla pagina di un programma: lo usa l'ingranaggio
   dei programmi (`plancia --pagina retino`).
@@ -48,24 +50,23 @@ quello scelto e il pulsante **Apri**, che lo avvia.
 | Pagina | Che cosa si imposta |
 |---|---|
 | **Rustbox** | la lingua comune a tutti |
-| **Pescatore** | cartella dei download, formato, finestra in primo piano, cookie di E-Hentai |
-| **Retino** | riprendi dalla pagina lasciata (Mac e Windows); su Linux le estensioni dei fumetti |
+| **Pescatore** | cartella dei download, formato, finestra in primo piano, cookie di E-Hentai; su Windows solo una copia aperta |
+| **Retino** | riprendi dalla pagina lasciata; solo una copia aperta (Windows e Linux; su Linux si cambia anche con Retino aperto); su Linux le estensioni dei fumetti |
 | **Rustabile** | trascina e suona, riprendi da dove eri, casuale, ripeti |
 | **Ferry** | niente per ora: solo Apri |
-| **Portolano** | formato della pagina (A4, Letter, A5) |
+| **Portolano** | formato della pagina (A4, Letter, A5); su Windows solo una copia aperta |
 | **Cannocchiale** | su Linux le estensioni dei PDF; su Windows solo una copia aperta |
 | **Ambordo** | cartelle per foglio, numeri in serie o a caso, spunte, apri il PDF, cartella dei PDF |
-| **Periscopio** | volume all’avvio (l’ultimo usato o fisso); su Linux le estensioni dei video; su Windows solo una copia aperta |
-| **Rusttop** | velocità di aggiornamento (alta, normale, bassa, in pausa) |
+| **Rusttop** | velocità di aggiornamento (alta, normale, bassa, in pausa); solo Linux |
 | **Stiva** | riquadro dei documenti nuovi, blocco; per ogni riquadro colore, trasparenza, icone, cartella mostrata, regole e ricerca del riquadro intelligente (solo Linux; si cambia anche con Stiva aperta) |
 
 ## Com'è fatta
 
 - `nucleo/`: quali programmi ci sono, quali impostazioni hanno, i testi nelle sei lingue.
 - `macos/`: la finestra per Mac, AppKit nativo con le crate `objc2`.
-- `gtk/`: la finestra per Linux, GTK4. Il programma da aprire lo cerca tra i comandi (`rustabile`, `ferry`…) e sa se è già aperto guardando i processi; gli aggiornamenti stanno in `gtk/src/aggiorna.rs`.
+- `gtk/`: la finestra per Linux, GTK4, con la barra laterale divisa in categorie come sul Mac. Il programma da aprire lo cerca tra i comandi (`rustabile`, `ferry`…) e sa se è già aperto guardando i processi; gli aggiornamenti stanno in `gtk/src/aggiorna.rs`.
 - `winui/`: la finestra per Windows, WinUI 3 con `windows-reactor`. Le stesse pagine del
-  Mac, più «Solo una copia aperta» (comune e per Retino e Portolano), i programmi
+  Mac, più «Solo una copia aperta» (comune e per i singoli programmi), i programmi
   predefiniti di Windows e la cartella dei programmi. I programmi aprono Plancia con
   l'ingranaggio, alla loro pagina (`--pagina retino`).
 - La lettura e la scrittura dei file stanno nella libreria comune
