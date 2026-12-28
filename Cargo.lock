@@ -1190,7 +1190,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "plancia-gtk"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "gtk4",
  "plancia-nucleo",
@@ -1199,7 +1199,7 @@ dependencies = [
 
 [[package]]
 name = "plancia-macos"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "objc2",
  "objc2-app-kit",
@@ -1210,14 +1210,14 @@ dependencies = [
 
 [[package]]
 name = "plancia-nucleo"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "rustbox",
 ]
 
 [[package]]
 name = "plancia-winui"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "plancia-nucleo",
  "rfd",
