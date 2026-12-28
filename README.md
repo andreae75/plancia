@@ -32,7 +32,8 @@ quello scelto e il pulsante **Apri**, che lo avvia.
   `.pdf`…) e dice quali si aprono con un altro programma; **Associa le estensioni** lo rende
   il programma predefinito per quei file, nel gestore dei file e ovunque.
 - L'elenco è diviso in categorie (**Utilità** e **Svago**), scritte in `nucleo/src/lib.rs`, su
-  tutti e tre i sistemi. I programmi che esistono solo per Linux (Rusttop, Stiva) compaiono
+  tutti e tre i sistemi. I programmi che esistono solo per Linux (Scandaglio, Timone, Ancora, Clessidra, Rusttop,
+  Stiva) compaiono
   solo nella Plancia per Linux.
 - ⌘1…⌘9 (Ctrl+1…Ctrl+9 su Linux) passano alle prime nove pagine, nell'ordine della barra
   laterale; ⌘O (Ctrl+O) apre il programma scelto.
@@ -57,6 +58,10 @@ quello scelto e il pulsante **Apri**, che lo avvia.
 | **Portolano** | formato della pagina (A4, Letter, A5); su Windows solo una copia aperta |
 | **Cannocchiale** | su Linux le estensioni dei PDF; su Windows solo una copia aperta |
 | **Ambordo** | cartelle per foglio, numeri in serie o a caso, spunte, apri il PDF, cartella dei PDF |
+| **Scandaglio** | niente per ora: solo Apri; solo Linux ([Scandaglio](https://github.com/andreae75/scandaglio): quali cartelle occupano più spazio) |
+| **Timone** | niente per ora: solo Apri; solo Linux ([Timone](https://github.com/andreae75/timone): rinomina tanti file insieme) |
+| **Ancora** | niente per ora: solo Apri; solo Linux ([Ancora](https://github.com/andreae75/ancora): impronte per controllare le copie) |
+| **Clessidra** | minuti di lavoro, di pausa e di pausa lunga, ogni quanti pomodori la pausa lunga, avvio da sola della fase dopo; solo Linux ([Clessidra](https://github.com/andreae75/clessidra): il timer Pomodoro) |
 | **Rusttop** | velocità di aggiornamento (alta, normale, bassa, in pausa); solo Linux |
 | **Stiva** | riquadro dei documenti nuovi, blocco; per ogni riquadro colore, trasparenza, icone, cartella mostrata, regole e ricerca del riquadro intelligente (solo Linux; si cambia anche con Stiva aperta) |
 

@@ -531,6 +531,86 @@ pub const PROGRAMMI: &[Programma] = &[
     // Solo per Linux.
     #[cfg(target_os = "linux")]
     Programma {
+        nome: "Scandaglio",
+        id: "io.github.andreae75.scandaglio",
+        cartella: "scandaglio",
+        gruppo: "Scandaglio",
+        categoria: Some(Categoria::Utilita),
+        descrizione: Testo::DescrizioneScandaglio,
+        voci: &[],
+    },
+    // Solo per Linux.
+    #[cfg(target_os = "linux")]
+    Programma {
+        nome: "Timone",
+        id: "io.github.andreae75.timone",
+        cartella: "timone",
+        gruppo: "Timone",
+        categoria: Some(Categoria::Utilita),
+        descrizione: Testo::DescrizioneTimone,
+        voci: &[],
+    },
+    // Solo per Linux.
+    #[cfg(target_os = "linux")]
+    Programma {
+        nome: "Ancora",
+        id: "io.github.andreae75.ancora",
+        cartella: "ancora",
+        gruppo: "Ancora",
+        categoria: Some(Categoria::Utilita),
+        descrizione: Testo::DescrizioneAncora,
+        voci: &[],
+    },
+    // Solo per Linux.
+    #[cfg(target_os = "linux")]
+    Programma {
+        nome: "Clessidra",
+        id: "io.github.andreae75.clessidra",
+        cartella: "clessidra",
+        gruppo: "Clessidra",
+        categoria: Some(Categoria::Utilita),
+        descrizione: Testo::DescrizioneClessidra,
+        voci: &[
+            Voce {
+                chiave: "lavoro",
+                tipo: Tipo::Scritta,
+                titolo: Testo::MinutiLavoro,
+                spiegazione: Some(Testo::MinutiSpiegazione),
+                predefinito: "25",
+            },
+            Voce {
+                chiave: "pausa",
+                tipo: Tipo::Scritta,
+                titolo: Testo::MinutiPausa,
+                spiegazione: None,
+                predefinito: "5",
+            },
+            Voce {
+                chiave: "pausa_lunga",
+                tipo: Tipo::Scritta,
+                titolo: Testo::MinutiPausaLunga,
+                spiegazione: None,
+                predefinito: "15",
+            },
+            Voce {
+                chiave: "ogni",
+                tipo: Tipo::Scritta,
+                titolo: Testo::PausaLungaOgni,
+                spiegazione: None,
+                predefinito: "4",
+            },
+            Voce {
+                chiave: "da_sola",
+                tipo: Tipo::Spunta,
+                titolo: Testo::AvviaDaSola,
+                spiegazione: None,
+                predefinito: "false",
+            },
+        ],
+    },
+    // Solo per Linux.
+    #[cfg(target_os = "linux")]
+    Programma {
         nome: "Rusttop",
         id: "io.github.andreae75.rusttop",
         cartella: "rusttop",
