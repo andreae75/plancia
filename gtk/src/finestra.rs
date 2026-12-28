@@ -14,7 +14,10 @@ use std::time::Duration;
 use gtk::prelude::*;
 use gtk::{gio, glib};
 use crate::aggiorna::{self, Stato};
-use plancia_nucleo::{COLORI, ICONE, Ini, Lingua, PROGRAMMI, Programma, RICERCHE, TRASPARENZE, Testo, Tipo, riquadri_di_stiva, t};
+use plancia_nucleo::{
+    COLORI, ICONE, Ini, Lingua, PROGRAMMI, Programma, RICERCHE, Riga, TRASPARENZE, Testo, Tipo, righe, riquadri_di_stiva,
+    t,
+};
 
 const APP_ID: &str = "io.github.andreae75.Plancia";
 
@@ -35,8 +38,10 @@ struct Pannello {
     occupato: Cell<Option<bool>>,
     /// Quando si è controllato l'ultima volta.
     controllato: RefCell<Option<glib::DateTime>>,
-    /// Il pallino «versione nuova» di ogni riga della barra laterale.
+    /// Il pallino «versione nuova» di ogni pagina, nell'ordine di `PROGRAMMI`.
     segni: Vec<gtk::Label>,
+    /// La pagina di ogni riga della barra laterale; i titoli delle categorie non ne hanno.
+    pagine: Vec<Option<usize>>,
 }
 
 /// La lingua della Plancia: `PLANCIA_LINGUA` per provarne una al volo, poi quella comune
@@ -777,7 +782,8 @@ impl Pannello {
 
     /// Passa alla pagina `n` (per le scorciatoie Ctrl+1…).
     fn vai(&self, n: usize) {
-        if let Some(riga) = self.lista.row_at_index(n as i32) {
+        let Some(i) = self.pagine.iter().position(|p| *p == Some(n)) else { return };
+        if let Some(riga) = self.lista.row_at_index(i as i32) {
             self.lista.select_row(Some(&riga));
         }
     }
@@ -1010,7 +1016,10 @@ fn costruisci(app: &gtk::Application) {
     let lingua = lingua_iniziale();
     if let Some(schermo) = gtk::gdk::Display::default() {
         let css = gtk::CssProvider::new();
-        css.load_from_string(".plancia-nuovo { color: #3584e4; }");
+        css.load_from_string(
+            ".plancia-nuovo { color: #3584e4; } \
+             .navigation-sidebar > row.plancia-titolo, .navigation-sidebar > row.plancia-titolo:hover { background: none; }",
+        );
         gtk::style_context_add_provider_for_display(&schermo, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
     }
 
@@ -1018,6 +1027,7 @@ fn costruisci(app: &gtk::Application) {
     let lista = gtk::ListBox::new();
     lista.add_css_class("navigation-sidebar");
     let mut segni = Vec::new();
+    let mut file = Vec::new();
     for p in PROGRAMMI {
         let riga = gtk::Box::new(gtk::Orientation::Horizontal, 10);
         riga.set_margin_top(4);
@@ -1038,7 +1048,33 @@ fn costruisci(app: &gtk::Application) {
         segno.set_visible(false);
         riga.append(&segno);
         segni.push(segno);
-        lista.append(&riga);
+        file.push(riga);
+    }
+    // Prima Rustbox, poi ogni categoria con il suo titolo, che non si sceglie.
+    let mut pagine = Vec::new();
+    for r in righe() {
+        match r {
+            Riga::Titolo(c) => {
+                let titolo = gtk::Label::new(Some(t(c.nome(), lingua)));
+                titolo.add_css_class("dim-label");
+                titolo.add_css_class("caption-heading");
+                titolo.set_halign(gtk::Align::Start);
+                titolo.set_margin_top(10);
+                titolo.set_margin_bottom(2);
+                let riga = gtk::ListBoxRow::new();
+                riga.set_child(Some(&titolo));
+                riga.set_selectable(false);
+                riga.set_activatable(false);
+                riga.set_can_focus(false);
+                riga.add_css_class("plancia-titolo");
+                lista.append(&riga);
+                pagine.push(None);
+            }
+            Riga::Pagina(n) => {
+                lista.append(&file[n]);
+                pagine.push(Some(n));
+            }
+        }
     }
     let barra = gtk::ScrolledWindow::new();
     barra.set_child(Some(&lista));
@@ -1094,13 +1130,15 @@ fn costruisci(app: &gtk::Application) {
         occupato: Cell::new(None),
         controllato: RefCell::new(None),
         segni,
+        pagine,
     });
 
     let s = pannello.clone();
     lista.connect_row_selected(move |_, riga| {
         let Some(riga) = riga else { return };
         s.salva_segreti();
-        s.scelto.set(riga.index() as usize);
+        let Some(Some(n)) = s.pagine.get(riga.index() as usize).copied() else { return };
+        s.scelto.set(n);
         s.disegna();
     });
 
