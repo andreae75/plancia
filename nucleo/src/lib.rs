@@ -210,6 +210,21 @@ const RIPRENDI_FUMETTO: Voce = Voce {
     predefinito: "true",
 };
 
+/// Il volume con cui Periscopio parte: l'ultimo usato o uno fisso (`periscopio_nucleo::volume`).
+const VOLUME_INIZIALE: Voce = Voce {
+    chiave: "volume",
+    tipo: Tipo::Scelta(&[
+        ("ultimo", Testo::VolumeUltimo),
+        ("100", Testo::Volume100),
+        ("75", Testo::Volume75),
+        ("50", Testo::Volume50),
+        ("25", Testo::Volume25),
+    ]),
+    titolo: Testo::VolumeIniziale,
+    spiegazione: None,
+    predefinito: "ultimo",
+};
+
 /// I formati di Typst che Portolano accetta.
 const FORMATO_PAGINA: Voce = Voce {
     chiave: "pagina",
@@ -380,6 +395,19 @@ pub const PROGRAMMI: &[Programma] = &[
         gruppo: "Cannocchiale",
         descrizione: Testo::DescrizioneCannocchiale,
         voci: if cfg!(windows) { &[UNA_COPIA] } else { &[] },
+    },
+    Programma {
+        nome: "Periscopio",
+        id: "io.github.andreae75.periscopio",
+        cartella: "periscopio",
+        gruppo: "Periscopio",
+        descrizione: Testo::DescrizionePeriscopio,
+        // Su Linux Periscopio ha sempre una copia sola.
+        voci: if cfg!(windows) {
+            &[VOLUME_INIZIALE, UNA_COPIA] as &[Voce]
+        } else {
+            &[VOLUME_INIZIALE]
+        },
     },
     Programma {
         nome: "Rusttop",

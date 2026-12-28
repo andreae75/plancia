@@ -52,6 +52,7 @@ quello scelto e il pulsante **Apri**, che lo avvia.
 | **Ferry** | niente per ora: solo Apri |
 | **Portolano** | formato della pagina (A4, Letter, A5) |
 | **Cannocchiale** | su Linux le estensioni dei PDF; su Windows solo una copia aperta |
+| **Periscopio** | volume all’avvio (l’ultimo usato o fisso); su Linux le estensioni dei video; su Windows solo una copia aperta |
 | **Rusttop** | velocità di aggiornamento (alta, normale, bassa, in pausa) |
 | **Stiva** | riquadro dei documenti nuovi, blocco; per ogni riquadro colore, trasparenza, icone, cartella mostrata, regole e ricerca del riquadro intelligente (solo Linux; si cambia anche con Stiva aperta) |
 
