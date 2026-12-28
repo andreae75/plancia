@@ -24,6 +24,72 @@ pub enum Tipo {
     Cartella,
     /// Un testo da non mostrare in chiaro (un cookie). Resta solo nel file del Mac.
     Segreto,
+    /// Uno dei riquadri di Stiva (il numero), o nessuno (vuoto). Solo Linux.
+    Riquadro,
+    /// Per ogni riquadro di Stiva colore, trasparenza, icone, cartella e regole, nelle voci
+    /// `colore_<n>`, `trasparenza_<n>`, `icone_<n>`, `cartella_<n>`, `regole_<n>`, `ricerca_<n>`.
+    /// Solo Linux.
+    Riquadri,
+    /// Un testo libero su una riga (un indirizzo), salvato con Invio o uscendo dal campo.
+    Scritta,
+}
+
+/// I colori dei riquadri di Stiva: il valore scritto nel file e il suo nome.
+pub const COLORI: &[(&str, Testo)] = &[
+    ("auto", Testo::ColoreAuto),
+    ("scuro", Testo::ColoreScuro),
+    ("grigio", Testo::ColoreGrigio),
+    ("chiaro", Testo::ColoreChiaro),
+    ("blu", Testo::ColoreBlu),
+    ("verde", Testo::ColoreVerde),
+    ("rosso", Testo::ColoreRosso),
+    ("arancione", Testo::ColoreArancione),
+    ("viola", Testo::ColoreViola),
+];
+
+/// Quanto è pieno lo sfondo dei riquadri di Stiva.
+pub const TRASPARENZE: &[(&str, Testo)] = &[
+    ("piena", Testo::TrasparenzaPiena),
+    ("normale", Testo::TrasparenzaNormale),
+    ("leggera", Testo::TrasparenzaLeggera),
+    ("vetro", Testo::TrasparenzaVetro),
+];
+
+/// La grandezza delle icone nei riquadri di Stiva.
+pub const ICONE: &[(&str, Testo)] = &[
+    ("piccole", Testo::IconePiccole),
+    ("normali", Testo::IconeNormali),
+    ("grandi", Testo::IconeGrandi),
+];
+
+/// Ricerche pronte per il riquadro intelligente di Stiva: il testo e il suo nome.
+pub const RICERCHE: &[(&str, Testo)] = &[
+    ("dove=scaricati; giorni=7", Testo::RicercaScaricati),
+    ("dove=casa; giorni=1", Testo::RicercaOggi),
+    ("dove=casa; oltre=1G", Testo::RicercaGrandi),
+    ("dove=casa; giorni=30; regole=image/*", Testo::RicercaImmagini),
+    ("dove=casa; giorni=30; regole=pdf, doc, docx, odt, xls, xlsx, ods, ppt, pptx, odp", Testo::RicercaDocumenti),
+];
+
+/// I riquadri di Stiva che ci sono adesso: numero e nome, in ordine di numero.
+/// Uno per file in `stiva/riquadri/`, con il nome nella prima riga `# nome`.
+pub fn riquadri_di_stiva() -> Vec<(u32, String)> {
+    let cartella = rustbox::impostazioni::cartella_di_configurazione()
+        .unwrap_or_default()
+        .join("stiva/riquadri");
+    let mut riquadri: Vec<(u32, String)> = std::fs::read_dir(cartella)
+        .into_iter()
+        .flatten()
+        .filter_map(|f| {
+            let f = f.ok()?;
+            let numero: u32 = f.file_name().to_str()?.parse().ok()?;
+            let testo = std::fs::read_to_string(f.path()).unwrap_or_default();
+            let nome = testo.lines().find_map(|r| r.strip_prefix("# ")).unwrap_or("Stiva").to_string();
+            Some((numero, nome))
+        })
+        .collect();
+    riquadri.sort_unstable();
+    riquadri
 }
 
 /// Una voce del file delle impostazioni di un programma.
@@ -125,11 +191,34 @@ impl Programma {
         self.id.is_empty()
     }
 
+    /// Rilegge da solo le impostazioni mentre è aperto (Stiva, che è sempre aperta, e Kadarr;
+    /// su Linux anche Retino, che non riscrive il file e legge «riprendi» a ogni fumetto):
+    /// la sua pagina si cambia anche allora.
+    pub fn dal_vivo(&self) -> bool {
+        matches!(self.cartella, "stiva" | "kadarr") || (cfg!(target_os = "linux") && self.cartella == "retino")
+    }
+
     /// Il suo file delle impostazioni, letto adesso.
     pub fn ini(&self) -> Ini {
         Ini::di(self.cartella, self.gruppo)
     }
 }
+
+/// Il nome della lingua «automatica» e la spiegazione dei cookie dicono «Mac» sul Mac e
+/// «sistema» / «computer» altrove.
+#[cfg(target_os = "macos")]
+const SISTEMA: Testo = Testo::LinguaDelSistema;
+#[cfg(not(target_os = "macos"))]
+const SISTEMA: Testo = Testo::LinguaDelSistemaQui;
+#[cfg(target_os = "macos")]
+const SPIEGA_COOKIE: Testo = Testo::CookieSpiegazione;
+#[cfg(not(target_os = "macos"))]
+const SPIEGA_COOKIE: Testo = Testo::CookieSpiegazioneQui;
+/// «Esplora file» su Windows, «gestore dei file» altrove.
+#[cfg(windows)]
+const SPIEGA_UNA_COPIA: Testo = Testo::UnaCopiaSpiegazione;
+#[cfg(not(windows))]
+const SPIEGA_UNA_COPIA: Testo = Testo::UnaCopiaSpiegazioneQui;
 
 const VOCE_LINGUA: Voce = Voce {
     chiave: "lingua",
@@ -144,7 +233,7 @@ const UNA_COPIA_COMUNE: Voce = Voce {
     chiave: "una_copia",
     tipo: Tipo::Spunta,
     titolo: Testo::UnaCopia,
-    spiegazione: Some(Testo::UnaCopiaSpiegazione),
+    spiegazione: Some(SPIEGA_UNA_COPIA),
     predefinito: "true",
 };
 
@@ -157,7 +246,7 @@ const UNA_COPIA: Voce = Voce {
         ("false", Testo::No),
     ]),
     titolo: Testo::UnaCopia,
-    spiegazione: Some(Testo::UnaCopiaSpiegazione),
+    spiegazione: Some(SPIEGA_UNA_COPIA),
     predefinito: "generale",
 };
 
@@ -198,7 +287,7 @@ const VOLUME_AVVIO: Voce = Voce {
 };
 
 const LINGUE: &[(&str, Testo)] = &[
-    ("auto", Testo::LinguaDelSistema),
+    ("auto", SISTEMA),
     ("it", Testo::Italiano),
     ("en", Testo::Inglese),
     ("de", Testo::Tedesco),
@@ -261,7 +350,7 @@ pub const PROGRAMMI: &[Programma] = &[
                 chiave: "cookie_ehentai",
                 tipo: Tipo::Segreto,
                 titolo: Testo::Cookie,
-                spiegazione: Some(Testo::CookieSpiegazione),
+                spiegazione: Some(SPIEGA_COOKIE),
                 predefinito: "",
             },
             #[cfg(windows)]
@@ -275,10 +364,11 @@ pub const PROGRAMMI: &[Programma] = &[
         gruppo: "Retino",
         categoria: Some(Categoria::Svago),
         descrizione: Testo::DescrizioneRetino,
-        voci: if cfg!(windows) {
-            &[RIPRENDI_FUMETTO, UNA_COPIA] as &[Voce]
+        // Il Retino per Mac non ha ancora la scelta «solo una copia aperta».
+        voci: if cfg!(target_os = "macos") {
+            &[RIPRENDI_FUMETTO] as &[Voce]
         } else {
-            &[RIPRENDI_FUMETTO]
+            &[RIPRENDI_FUMETTO, UNA_COPIA]
         },
     },
     Programma {
@@ -327,6 +417,23 @@ pub const PROGRAMMI: &[Programma] = &[
         categoria: Some(Categoria::Utilita),
         descrizione: Testo::DescrizioneFerry,
         voci: &[],
+    },
+    // Solo per Linux.
+    #[cfg(target_os = "linux")]
+    Programma {
+        nome: "Kadarr",
+        id: "io.github.andreae75.kadarr",
+        cartella: "kadarr",
+        gruppo: "Kadarr",
+        categoria: Some(Categoria::Utilita),
+        descrizione: Testo::DescrizioneKadarr,
+        voci: &[Voce {
+            chiave: "indirizzo",
+            tipo: Tipo::Scritta,
+            titolo: Testo::IndirizzoKadarr,
+            spiegazione: Some(Testo::IndirizzoKadarrSpiegazione),
+            predefinito: "http://localhost:8085",
+        }],
     },
     Programma {
         nome: "Portolano",
@@ -421,6 +528,61 @@ pub const PROGRAMMI: &[Programma] = &[
             &[VOLUME_AVVIO]
         },
     },
+    // Solo per Linux.
+    #[cfg(target_os = "linux")]
+    Programma {
+        nome: "Rusttop",
+        id: "io.github.andreae75.rusttop",
+        cartella: "rusttop",
+        gruppo: "Rusttop",
+        categoria: Some(Categoria::Utilita),
+        descrizione: Testo::DescrizioneRusttop,
+        voci: &[Voce {
+            chiave: "velocita",
+            tipo: Tipo::Scelta(&[
+                ("500", Testo::VelocitaAlta),
+                ("1000", Testo::VelocitaNormale),
+                ("4000", Testo::VelocitaBassa),
+                ("0", Testo::VelocitaPausa),
+            ]),
+            titolo: Testo::VelocitaAggiornamento,
+            spiegazione: None,
+            predefinito: "1000",
+        }],
+    },
+    // Solo per Linux.
+    #[cfg(target_os = "linux")]
+    Programma {
+        nome: "Stiva",
+        id: "io.github.andreae75.stiva",
+        cartella: "stiva",
+        gruppo: "Stiva",
+        categoria: Some(Categoria::Utilita),
+        descrizione: Testo::DescrizioneStiva,
+        voci: &[
+            Voce {
+                chiave: "nuovi",
+                tipo: Tipo::Riquadro,
+                titolo: Testo::RiquadroNuovi,
+                spiegazione: Some(Testo::RiquadroNuoviSpiegazione),
+                predefinito: "",
+            },
+            Voce {
+                chiave: "blocca",
+                tipo: Tipo::Spunta,
+                titolo: Testo::BloccaRiquadri,
+                spiegazione: None,
+                predefinito: "false",
+            },
+            Voce {
+                chiave: "riquadri",
+                tipo: Tipo::Riquadri,
+                titolo: Testo::ColoreRiquadri,
+                spiegazione: Some(Testo::RegoleSpiegazione),
+                predefinito: "",
+            },
+        ],
+    },
 ];
 
 #[cfg(test)]
@@ -471,6 +633,25 @@ mod prove {
                 assert!(matches!(righe.get(i + 1), Some(Riga::Pagina(_))));
             }
         }
+    }
+
+    #[test]
+    fn i_riquadri_di_stiva() {
+        let base = std::env::temp_dir().join(format!("plancia-stiva-{}", std::process::id()));
+        std::fs::create_dir_all(base.join("stiva/riquadri")).unwrap();
+        std::fs::write(base.join("stiva/riquadri/2"), "# Lavoro\nfile:///a\n").unwrap();
+        std::fs::write(base.join("stiva/riquadri/1"), "# Dischi\n#! dischi\n").unwrap();
+        std::fs::write(base.join("stiva/riquadri/2.nuovo"), "# Mezzo\n").unwrap();
+        // SAFETY: le prove di questo modulo non leggono altre variabili d'ambiente.
+        unsafe { std::env::set_var("XDG_CONFIG_HOME", &base) };
+        let r = riquadri_di_stiva();
+        unsafe { std::env::remove_var("XDG_CONFIG_HOME") };
+        std::fs::remove_dir_all(&base).unwrap();
+        if cfg!(target_os = "linux") {
+            assert_eq!(r, [(1, "Dischi".to_string()), (2, "Lavoro".to_string())]);
+        }
+        assert_eq!(COLORI[0].0, "auto");
+        assert!(TRASPARENZE.iter().any(|(c, _)| *c == "normale") && ICONE.iter().any(|(c, _)| *c == "normali"));
     }
 
     #[test]

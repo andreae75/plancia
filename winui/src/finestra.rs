@@ -161,6 +161,8 @@ impl Plancia {
         let v = &p.voci[i];
         let ini = p.ini();
         match v.tipo {
+            // Le voci di Stiva e di Kadarr ci sono solo su Linux, come sul Mac.
+            Tipo::Riquadro | Tipo::Riquadri | Tipo::Scritta => TextBlock::new().into(),
             Tipo::Spunta => {
                 // WinUI scrive «On/Off» nella lingua di Windows: lo nascondiamo stringendo
                 // l'interruttore e scriviamo «Sì/No» nella lingua di Rustbox.
