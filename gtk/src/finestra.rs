@@ -145,6 +145,7 @@ fn nome_icona(p: &Programma) -> &'static str {
         "Stiva" => "io.github.andreae75.Stiva",
         "Cannocchiale" => "io.github.andreae75.Cannocchiale",
         "Periscopio" => "io.github.andreae75.Periscopio",
+        "Ambordo" => "io.github.andreae75.Ambordo",
         "Scandaglio" => "io.github.andreae75.Scandaglio",
         "Timone" => "io.github.andreae75.Timone",
         "Ancora" => "io.github.andreae75.Ancora",
@@ -159,8 +160,30 @@ fn nome_icona(p: &Programma) -> &'static str {
     })
 }
 
+/// Le icone dei programmi che su Linux non si installano (e quindi non sono nel tema).
+const ICONE_DENTRO: &[(&str, &[u8])] = &[("Ambordo", include_bytes!("../icone/ambordo.svg"))];
+
+/// L'icona scritta dentro la Plancia, disegnata al doppio per gli schermi densi.
+fn icona_dentro(p: &Programma, lato: i32) -> Option<gtk::Image> {
+    let (_, svg) = ICONE_DENTRO.iter().find(|(n, _)| *n == p.nome)?;
+    let flusso = gtk::gio::MemoryInputStream::from_bytes(&gtk::glib::Bytes::from_static(svg));
+    let pixbuf =
+        gtk::gdk_pixbuf::Pixbuf::from_stream_at_scale(&flusso, lato * 2, lato * 2, true, None::<&gtk::gio::Cancellable>)
+            .ok()?;
+    #[allow(deprecated)]
+    let i = gtk::Image::from_paintable(Some(&gtk::gdk::Texture::for_pixbuf(&pixbuf)));
+    i.set_pixel_size(lato);
+    Some(i)
+}
+
 fn icona(p: &Programma, lato: i32) -> gtk::Image {
-    let i = gtk::Image::from_icon_name(nome_icona(p));
+    let nome = nome_icona(p);
+    if nome == "application-x-executable"
+        && let Some(i) = icona_dentro(p, lato)
+    {
+        return i;
+    }
+    let i = gtk::Image::from_icon_name(nome);
     i.set_pixel_size(lato);
     i
 }

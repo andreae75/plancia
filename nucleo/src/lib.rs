@@ -606,6 +606,13 @@ pub const PROGRAMMI: &[Programma] = &[
                 spiegazione: None,
                 predefinito: "false",
             },
+            Voce {
+                chiave: "miniatura",
+                tipo: Tipo::Spunta,
+                titolo: Testo::ApriInMiniatura,
+                spiegazione: Some(Testo::ApriInMiniaturaSpiegazione),
+                predefinito: "false",
+            },
         ],
     },
     // Solo per Linux.

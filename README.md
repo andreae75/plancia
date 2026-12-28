@@ -61,7 +61,7 @@ quello scelto e il pulsante **Apri**, che lo avvia.
 | **Scandaglio** | niente per ora: solo Apri; solo Linux ([Scandaglio](https://github.com/andreae75/scandaglio): quali cartelle occupano più spazio) |
 | **Timone** | niente per ora: solo Apri; solo Linux ([Timone](https://github.com/andreae75/timone): rinomina tanti file insieme) |
 | **Ancora** | niente per ora: solo Apri; solo Linux ([Ancora](https://github.com/andreae75/ancora): impronte per controllare le copie) |
-| **Clessidra** | minuti di lavoro, di pausa e di pausa lunga, ogni quanti pomodori la pausa lunga, avvio da sola della fase dopo; solo Linux ([Clessidra](https://github.com/andreae75/clessidra): il timer Pomodoro) |
+| **Clessidra** | minuti di lavoro, di pausa e di pausa lunga, ogni quanti pomodori la pausa lunga, avvio da sola della fase dopo, apertura in miniatura; solo Linux ([Clessidra](https://github.com/andreae75/clessidra): il timer Pomodoro) |
 | **Rusttop** | velocità di aggiornamento (alta, normale, bassa, in pausa); solo Linux |
 | **Stiva** | riquadro dei documenti nuovi, blocco; per ogni riquadro colore, trasparenza, icone, cartella mostrata, regole e ricerca del riquadro intelligente (solo Linux; si cambia anche con Stiva aperta) |
 

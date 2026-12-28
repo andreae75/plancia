@@ -448,6 +448,15 @@ testi! {
         "Um número inteiro. Vale a partir da próxima vez que se abrir o Clessidra.",
     ],
     AvviaDaSola => ["Avvia da sola la fase dopo", "Start the next phase automatically", "Nächste Phase von selbst starten", "Iniciar sola la siguiente fase", "Démarrer seule la phase suivante", "Iniciar sozinha a fase seguinte"],
+    ApriInMiniatura => ["Apri in miniatura", "Open in mini view", "In Miniaturansicht öffnen", "Abrir en miniatura", "Ouvrir en miniature", "Abrir em miniatura"],
+    ApriInMiniaturaSpiegazione => [
+        "Una striscia con il tempo, la fase e Avvia. Clessidra la cambia anche da sola con Ctrl+M e si riapre com'era.",
+        "A strip with the time, the phase and Start. Clessidra also switches it with Ctrl+M and reopens as it was left.",
+        "Ein Streifen mit Zeit, Phase und Start. Clessidra wechselt auch selbst mit Strg+M und öffnet sich wieder wie zuletzt.",
+        "Una franja con el tiempo, la fase e Iniciar. Clessidra también la cambia con Ctrl+M y se vuelve a abrir como estaba.",
+        "Une bande avec le temps, la phase et Démarrer. Clessidra la change aussi avec Ctrl+M et se rouvre comme elle était.",
+        "Uma faixa com o tempo, a fase e Iniciar. O Clessidra também a muda com Ctrl+M e volta a abrir como estava.",
+    ],
     DescrizioneRusttop => [
         "Gestione attività semplice: processi, processore e memoria.",
         "A simple task manager: processes, processor and memory.",
