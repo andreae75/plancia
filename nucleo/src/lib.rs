@@ -191,11 +191,11 @@ impl Programma {
         self.id.is_empty()
     }
 
-    /// Rilegge da solo le impostazioni mentre è aperto (Stiva, che è sempre aperta, e Kadarr;
+    /// Rilegge da solo le impostazioni mentre è aperto (Stiva, che è sempre aperta, Kadarr e Riscontro;
     /// su Linux anche Retino, che non riscrive il file e legge «riprendi» a ogni fumetto):
     /// la sua pagina si cambia anche allora.
     pub fn dal_vivo(&self) -> bool {
-        matches!(self.cartella, "stiva" | "kadarr") || (cfg!(target_os = "linux") && self.cartella == "retino")
+        matches!(self.cartella, "stiva" | "kadarr" | "riscontro") || (cfg!(target_os = "linux") && self.cartella == "retino")
     }
 
     /// Il suo file delle impostazioni, letto adesso.
@@ -456,6 +456,23 @@ pub const PROGRAMMI: &[Programma] = &[
         categoria: Some(Categoria::Utilita),
         descrizione: Testo::DescrizioneCannocchiale,
         voci: if cfg!(windows) { &[UNA_COPIA] } else { &[] },
+    },
+    // Per il Mac non c'è ancora.
+    #[cfg(not(target_os = "macos"))]
+    Programma {
+        nome: "Riscontro",
+        id: "io.github.andreae75.riscontro",
+        cartella: "riscontro",
+        gruppo: "Riscontro",
+        categoria: Some(Categoria::Utilita),
+        descrizione: Testo::DescrizioneRiscontro,
+        voci: &[Voce {
+            chiave: "colora_codice",
+            tipo: Tipo::Spunta,
+            titolo: Testo::ColoraCodice,
+            spiegazione: Some(Testo::ColoraCodiceSpiegazione),
+            predefinito: "true",
+        }],
     },
     Programma {
         nome: "Ambordo",

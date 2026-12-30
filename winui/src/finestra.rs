@@ -68,6 +68,7 @@ fn icona_di(p: &Programma) -> &'static [u8] {
         "periscopio" => include_bytes!("../icone/periscopio.png"),
         "portolano" => include_bytes!("../icone/portolano.png"),
         "cannocchiale" => include_bytes!("../icone/cannocchiale.png"),
+        "riscontro" => include_bytes!("../icone/riscontro.png"),
         "ferry" => include_bytes!("../icone/ferry.png"),
         "rustabile" => include_bytes!("../icone/rustabile.png"),
         "ambordo" => include_bytes!("../icone/ambordo.png"),

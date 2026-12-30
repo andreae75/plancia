@@ -57,6 +57,7 @@ quello scelto e il pulsante **Apri**, che lo avvia.
 | **Ferry** | niente per ora: solo Apri |
 | **Portolano** | formato della pagina (A4, Letter, A5); su Windows solo una copia aperta |
 | **Cannocchiale** | su Linux le estensioni dei PDF; su Windows solo una copia aperta |
+| **Riscontro** | colora il codice (anche con Riscontro aperto); Windows e Linux |
 | **Ambordo** | cartelle per foglio, numeri in serie o a caso, spunte, apri il PDF, cartella dei PDF |
 | **Scandaglio** | niente per ora: solo Apri; solo Linux ([Scandaglio](https://github.com/andreae75/scandaglio): quali cartelle occupano più spazio) |
 | **Timone** | niente per ora: solo Apri; solo Linux ([Timone](https://github.com/andreae75/timone): rinomina tanti file insieme) |

@@ -144,6 +144,7 @@ fn nome_icona(p: &Programma) -> &'static str {
         "Kadarr" => "io.github.andreae75.Kadarr",
         "Stiva" => "io.github.andreae75.Stiva",
         "Cannocchiale" => "io.github.andreae75.Cannocchiale",
+        "Riscontro" => "io.github.andreae75.Riscontro",
         "Periscopio" => "io.github.andreae75.Periscopio",
         "Ambordo" => "io.github.andreae75.Ambordo",
         "Scandaglio" => "io.github.andreae75.Scandaglio",

@@ -159,6 +159,23 @@ testi! {
         "Affiche les documents PDF.",
         "Mostra documentos PDF.",
     ],
+    DescrizioneRiscontro => [
+        "Confronta due file di testo o due cartelle, e copia le differenze da una parte all'altra.",
+        "Compares two text files or two folders, and copies the differences from one side to the other.",
+        "Vergleicht zwei Textdateien oder zwei Ordner und kopiert die Unterschiede von einer Seite zur anderen.",
+        "Compara dos archivos de texto o dos carpetas y copia las diferencias de un lado al otro.",
+        "Compare deux fichiers texte ou deux dossiers et copie les différences d’un côté à l’autre.",
+        "Compara dois ficheiros de texto ou duas pastas e copia as diferenças de um lado para o outro.",
+    ],
+    ColoraCodice => ["Colora il codice", "Colour the code", "Code einfärben", "Colorear el código", "Colorer le code", "Colorir o código"],
+    ColoraCodiceSpiegazione => [
+        "Parole chiave, stringhe e commenti nei file di programmazione. Vale anche a Riscontro aperto.",
+        "Keywords, strings and comments in source files. It also applies while Riscontro is open.",
+        "Schlüsselwörter, Zeichenketten und Kommentare in Quelldateien. Gilt auch, während Riscontro offen ist.",
+        "Palabras clave, cadenas y comentarios en los archivos de programación. Vale también con Riscontro abierto.",
+        "Mots-clés, chaînes et commentaires dans les fichiers de programmation. Valable aussi quand Riscontro est ouvert.",
+        "Palavras-chave, cadeias e comentários nos ficheiros de programação. Vale também com o Riscontro aberto.",
+    ],
     CategoriaUtilita => ["Utilità", "Utilities", "Dienstprogramme", "Utilidades", "Utilitaires", "Utilitários"],
     CategoriaSvago => ["Svago", "Leisure", "Freizeit", "Ocio", "Loisirs", "Lazer"],
     DescrizioneAmbordo => [
